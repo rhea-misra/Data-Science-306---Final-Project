@@ -104,16 +104,16 @@ state_lookup <- tibble(
    show_col_types = FALSE
  )
 # ts_raw   <- read_csv("data/bls_timeseries.csv", show_col_types = FALSE)
-# oews_nat <- read_csv(
-#   "data/bls_oews_national.csv",
-#   col_types = cols(area = col_character(), occ_code = col_character(), .default = col_guess()),
-#   show_col_types = FALSE
-# )
- oews_msa <- read_csv(
-   "data/bls_oews_msa.csv",
+ oews_nat <- read_csv(
+   "data/bls_oews_national.csv",
    col_types = cols(area = col_character(), occ_code = col_character(), .default = col_guess()),
    show_col_types = FALSE
  )
+# oews_msa <- read_csv(
+#   "data/bls_oews_msa.csv",
+#   col_types = cols(area = col_character(), occ_code = col_character(), .default = col_guess()),
+#   show_col_types = FALSE
+# )
 
 
 # --- END STEP 1a -------------------------------------------------------------
@@ -129,6 +129,7 @@ state_lookup <- tibble(
 #     quits_to_layoffs, workers_per_estab, spread_ratio, pay_skew, Metro Pay Premium)
 # --- YOUR CODE HERE (STEP 1b: Clean, Audit & Engineer Features) --------------
 
+ 
 
 # --- END STEP 1b -------------------------------------------------------------
 
