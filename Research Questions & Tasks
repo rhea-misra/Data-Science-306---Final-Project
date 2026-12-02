@@ -1,0 +1,18 @@
+Focus: Industry Spotlight (bls_qcew_county.csv + bls_oews_national.csv): Compare sectors such as Tech, Healthcare, Manufacturing, Finance, or Retail/Hospitality on wages, total jobs, business count, or workplace size (workers_per_estab).
+	•	Hint: Drop total/non-county QCEW rows and group detailed OEWS jobs by 2-digit SOC prefixes ("15-" Tech/Math, "29-" Healthcare, "51-" Production, "41-" Sales, "35-" Food Prep).
+
+
+Research Questions: 
+	1.	Does the average wage differ across sectors? If so, which sector pays the highest average wage and how big is the gap between the highest- and lowest-paying sector?
+	2.	Which sector has the biggest spread in wages? 
+	3.	Which sectors have the largest workplaces, and do bigger workplaces pay more? 
+	4.	Can workplace size and sector predict a county’s average wage? Which is the stronger predictor?
+
+Tasks
+	▪	task 2: audit, clean & prepare the datasets - Rhea
+	▪	task 3: weighted vs unweighted - Rhea 
+	▪	task 4: visualizations (6+ distinct chart types)
+	⁃	3 - Rhea
+	⁃	3 - Viv 
+	▪	task 5: statistical testing & linear regression modelling - viv 
+	▪	task 6: shiny app - both 
