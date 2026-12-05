@@ -128,23 +128,127 @@ state_lookup <- tibble(
 #   - Engineer derived features for your chosen focus area (e.g., Real_Wage,
 #     quits_to_layoffs, workers_per_estab, spread_ratio, pay_skew, Metro Pay Premium)
 # --- YOUR CODE HERE (STEP 1b: Clean, Audit & Engineer Features) --------------
+#audit NAs 
+oews_na <- oews_nat |>
+   summarise(across(everything(), ~sum(is.na(.)))) |>
+   pivot_longer(
+     cols = everything(),
+     names_to = "Variable",
+     values_to = "Missing_Count"
+   ) |>
+   filter(Missing_Count > 0) |>
+   arrange(desc(Missing_Count)) 
+
+qcew_na <- qcew_raw |>
+  summarise(across(everything(), ~sum(is.na(.)))) |>
+  pivot_longer(
+    cols = everything(),
+    names_to = "Variable",
+    values_to = "Missing_Count"
+  ) |>
+  filter(Missing_Count > 0) |>
+  arrange(desc(Missing_Count))
+
+#audit table
+qcew_audit <- tibble(
+  `Audit Check` = c(
+    "Original QCEW rows",
+    "Rows with NAs", 
+    "Non-county / statewide / unassigned rows",
+    "Territory rows",
+    "Total-industry rows",
+    "Remaining county-industry rows"
+  ),
+  Count = c(
+    nrow(qcew_raw),
+    nrow(qcew_na), 
+    sum(str_detect(qcew_raw$area_fips, "(000|999)$")),
+    sum(str_sub(qcew_raw$area_fips, 1, 2) > "56"),
+    sum(qcew_raw$industry_code == "10", na.rm = TRUE),
+    nrow(qcew_clean)
+  )
+)
+
+#cleaning qcew 
 qcew_clean <- qcew_raw |> 
-  #filter non-country rows and territories
-   filter(!str_detect(area_fips, "(000|999)$"), 
+  #filter statewide and unassigned county 
+   filter(!str_detect(area_fips, "(000|999)$"),
+          #keept 50 states and DC
           str_sub(area_fips, 1, 2) <= "56", 
-          #ensure values are non-zero and positive
-          annual_avg_emplvl > 0, annual_avg_estabs > 0) |> 
-   #engineered feature 
-   mutate(workers_per_estab = annual_avg_emplvl / annual_avg_estabs)
- 
- oews_nat_clean <- oews_nat |>
-   #filter for broad career families 
-   filter(o_group == "major")
+          #remove total industry to focus on individual industries
+          industry_code != "10") |>
+  #calculate engineered feature: workers per establishment
+  mutate(
+    workers_per_estab = if_else(
+      annual_avg_estabs > 0,
+      annual_avg_emplvl / annual_avg_estabs,
+      NA_real_
+    )
+  )
+
+#create industry labels 
+qcew_clean <- qcew_clean |>
+  mutate(
+    industry_clean = if ("industry_label" %in% names(qcew_clean)) {
+      str_replace_all(industry_label, "_", " ")
+    } else {
+      industry_code
+    }
+  )
+
+#cleaning oews_nat 
+oews_nat_clean <- oews_nat |>
+   #filter for specific occupations 
+   filter(
+     o_group == "detailed",
+     !is.na(a_median),
+     a_median > 0
+   ) |>
+   #creating broader occupational families 
+   mutate(
+     soc_prefix = str_sub(occ_code, 1, 2),
+     
+     occupation_family = case_when(
+       soc_prefix == "15" ~ "Tech/Math",
+       soc_prefix == "29" ~ "Healthcare",
+       soc_prefix == "51" ~ "Production",
+       soc_prefix == "41" ~ "Sales",
+       soc_prefix == "35" ~ "Food Preparation",
+       TRUE ~ "Other"
+     )
+   )
 
 # --- END STEP 1b -------------------------------------------------------------
 
 # TODO: Replace with real dropdown choices from your cleaned dataset (e.g., sort(unique(qcew_clean$industry_clean)))
-filter_choices <- c("TODO: Load your data in STEP 1")
+filter_choices <- sort(unique(qcew_clean$industry_clean))
+
+#Task 3: Weighted vs. Unweighted 
+task3_summary <- qcew_clean |>
+  group_by(industry_clean) |>
+  summarise(
+    # Typical county
+    unweighted_median = median(
+      annual_avg_wkly_wage,
+      na.rm = TRUE),
+    unweighted_mean = mean(
+      annual_avg_wkly_wage,
+      na.rm = TRUE),
+    # Typical worker
+    weighted_avg = weighted.mean(
+      annual_avg_wkly_wage,
+      w = annual_avg_emplvl,
+      na.rm = TRUE),
+    # Total employment
+    total_employment = sum(
+      annual_avg_emplvl,
+      na.rm = TRUE),
+    number_of_counties = n(),
+    .groups = "drop") |>
+  mutate(
+    gap_percent = ((weighted_avg - unweighted_median) /
+        unweighted_median) * 100) |>
+  arrange(desc(gap_percent))
 
 # ==============================================================================
 # TODO (STEP 2): RUN YOUR STATISTICAL HYPOTHESIS TEST (Task 5A)
@@ -462,13 +566,13 @@ ui <- dashboardPage(
 
         fluidRow(
           box(
-            title = "Data Cleaning & Audit Summary (Task 2)",
+            title = "Data Cleaning & Audit Summary",
             status = "warning", solidHeader = TRUE, width = 6,
             p("TODO: Summarize how you handled missing values (e.g., 2025-10-01 NAs or OEWS suppression), non-county 000/999 rows, territories, and o_group filtering."),
             tableOutput("audit_table")
           ),
           box(
-            title = "Engineered Features Summary (Task 2)",
+            title = "Engineered Features Summary",
             status = "success", solidHeader = TRUE, width = 6,
             p("TODO: List the derived features you created (e.g., Real_Wage, workers_per_estab, spread_ratio, Metro Pay Premium)."),
             tableOutput("features_table")
@@ -634,58 +738,74 @@ server <- function(input, output, session) {
   # --- TAB 1 OUTPUTS (Overview & Data Audit) ---------------------------------
   output$kpi_overview_1 <- renderValueBox({
     # TODO: Replace with a real dataset count (e.g., comma(nrow(qcew_clean)))
-    valueBox("TODO", "Dataset 1 Clean Rows", color = "light-blue", width = NULL)
+    valueBox(comma(nrow(qcew_clean)), "QCEW Clean Rows", color = "light-blue", width = NULL)
   })
   output$kpi_overview_2 <- renderValueBox({
     # TODO: Replace with a second dataset count (e.g., comma(nrow(ts_wide)))
-    valueBox("TODO", "Dataset 2 Clean Rows", color = "teal", width = NULL)
+    valueBox(comma(nrow(oews_nat_clean)), "OEWS National Clean Rows", color = "teal", width = NULL)
   })
   output$kpi_overview_3 <- renderValueBox({
     # TODO: Replace with a third high-level KPI (e.g., number of industries, metros, or years)
-    valueBox("TODO", "Groups / Time Span", color = "purple", width = NULL)
+    valueBox(comma(n_distinct(qcew_clean$industry_clean)), "Industries", color = "purple", width = NULL)
   })
 
   output$audit_table <- renderTable({
     # TODO (Task 2): Build a summary tibble of your real audit counts (raw vs. dropped vs. clean)
-    tibble(
-      `Audit Check` = c("TODO: Missing values / 2025-10-01 NAs", "TODO: Non-county / territory / o_group filter"),
-      Result        = c("Add your counts here", "Add your counts here")
-    )
-  }, striped = TRUE, width = "100%")
+    qcew_audit}, striped = TRUE, width = "100%")
 
   output$features_table <- renderTable({
     # TODO (Task 2): List the derived features you engineered and what each measures
     tibble(
-      Feature = c("TODO: Feature 1", "TODO: Feature 2"),
-      Meaning = c("Explain what Feature 1 measures", "Explain what Feature 2 measures")
+      Feature = c("workers_per_estab"),
+      Meaning = c("The average workplace size in a county and business.")
     )
   }, striped = TRUE, width = "100%")
 
   # --- TAB 2 OUTPUTS (Interactive Explorer, Task 3 & 6+ Charts) --------------
   # TODO: Create a reactive() that filters your cleaned dataset using input$selected_industry / input$min_emp
-  # filtered_data <- reactive({ ... })
+   filtered_data <- reactive({ qcew_clean |>
+       filter(
+         industry_clean == input$selected_industry,
+         annual_avg_emplvl >= input$min_emp
+       ) })
 
   output$kpi_total_emp <- renderValueBox({
     # TODO: Compute a dynamic summary KPI from your reactive filtered dataset
-    valueBox("TODO", "Active Selection KPI 1", color = "light-blue", width = NULL)
+    data <- filtered_data()
+    valueBox(comma(sum(data$annual_avg_emplvl, na.rm = TRUE)),
+             "Total County Employment", color = "light-blue", width = NULL)
   })
   output$kpi_weighted_avg <- renderValueBox({
     # TODO (Task 3): Compute your weighted average here (e.g., employment-weighted wage or workplace size)
-    valueBox("TODO", "Weighted Average (Task 3)", color = "teal", width = NULL)
+    data <- filtered_data()
+    valueBox(dollar(
+      weighted.mean(
+        data$annual_avg_wkly_wage,
+        data$annual_avg_emplvl,
+        na.rm = TRUE
+      ),
+      accuracy = 0.01
+    ), "Weighted Average", color = "teal", width = NULL)
   })
   output$kpi_unweighted_med <- renderValueBox({
     # TODO (Task 3): Compute your unweighted geographic median here
-    valueBox("TODO", "Unweighted Median (Task 3)", color = "purple", width = NULL)
+    data <- filtered_data()
+    valueBox(dollar(
+      median(data$annual_avg_wkly_wage, na.rm = TRUE),
+      accuracy = 0.01
+    ), "Unweighted Median", color = "purple", width = NULL)
   })
 
   output$task3_table <- renderTable({
     # TODO (Task 3): Group by industry/category and compute unweighted median, weighted average, and % gap
-    tibble(
-      Group = "TODO: Group by industry or category",
-      `Unweighted Median` = "TODO",
-      `Weighted Average`  = "TODO",
-      `Gap (%)`           = "TODO"
-    )
+    task3_summary |>
+      transmute(
+        Industry = industry_clean,
+        `Number of Counties` = number_of_counties,
+        `Unweighted Median ($)` = round(unweighted_median, 2),
+        `Weighted Average ($)` = round(weighted_avg, 2),
+        `Gap (%)` = round(gap_percent, 2)
+      )
   }, striped = TRUE, width = "100%")
 
   # TODO: Replace each placeholder_plot(...) below with your real ggplot2 charts!
