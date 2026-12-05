@@ -128,8 +128,18 @@ state_lookup <- tibble(
 #   - Engineer derived features for your chosen focus area (e.g., Real_Wage,
 #     quits_to_layoffs, workers_per_estab, spread_ratio, pay_skew, Metro Pay Premium)
 # --- YOUR CODE HERE (STEP 1b: Clean, Audit & Engineer Features) --------------
-
+qcew_clean <- qcew_raw |> 
+  #filter non-country rows and territories
+   filter(!str_detect(area_fips, "(000|999)$"), 
+          str_sub(area_fips, 1, 2) <= "56", 
+          #ensure values are non-zero and positive
+          annual_avg_emplvl > 0, annual_avg_estabs > 0) |> 
+   #engineered feature 
+   mutate(workers_per_estab = annual_avg_emplvl / annual_avg_estabs)
  
+ oews_nat_clean <- oews_nat |>
+   #filter for broad career families 
+   filter(o_group == "major")
 
 # --- END STEP 1b -------------------------------------------------------------
 
