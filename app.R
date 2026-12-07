@@ -603,28 +603,29 @@ ui <- dashboardPage(
         # Chart 1 + Task 3 Summary Table
         fluidRow(
           box(
-            title = "Chart 1: Weighted vs. Unweighted Weekly Wage Across Industries",
+            title = "Chart 1 (Boxplot + Violin): Weighted vs. Unweighted Weekly Wage Across Industries",
             status = "primary", solidHeader = TRUE, width = 7,
             plotOutput("chart_1", height = 340),
-            p(tags$b("Insight: "), "TODO: Explain what Chart 1 reveals and note your BLS US000 verification check.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "Across industries, the weighted average county wage is consistently higher than the unweighted median county wage. This suggests that counties with a larger workforce have higher average weekly wages. The greatest difference between weighted and unweighted wages occurs in the Information Technology and Media industry. This can suggest that employment in the Information Technology and Media industry is more heavily concentrated in counties with higher wages compared to the other two industries. Use the sidebar filter to see the boxplot and violin plot for a selected industry.", style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
             title = "Summary Table: Typical County vs. Typical Worker Across Industries",
             status = "info", solidHeader = TRUE, width = 5,
-            tableOutput("task3_table")
+            tableOutput("task3_table"), 
+            p(tags$b("Note:"), "note your BLS US000 verification check.", style = "margin-top: 8px; color: #4a5568;")
           )
         ),
 
         # Charts 2 & 3
         fluidRow(
           box(
-            title = "Chart 2: TODO (e.g., Indexed Line or Histogram + Density)",
+            title = "Chart 2 (Histogram + Density): What is the Distribution of Wage Across Industries?",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_2", height = 330),
             p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 2.", style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
-            title = "Chart 3: TODO (e.g., Calendar Heatmap or Faceted Small Multiples)",
+            title = "Chart 3 (Bar Chart): Which Industry has the Largest Workplace?",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_3", height = 330),
             p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 3.", style = "margin-top: 8px; color: #4a5568;")
@@ -826,10 +827,6 @@ server <- function(input, output, session) {
         !is.na(annual_avg_emplvl),
         annual_avg_emplvl > 0)
     
-    #Check that observations are available
-    validate(need(nrow(chart_data) > 0,
-           "No counties meet the selected filters."))
-    
     #Calculate the employment-weighted average wage
     weighted_avg <- weighted.mean(
       chart_data$annual_avg_wkly_wage,
@@ -877,8 +874,60 @@ server <- function(input, output, session) {
         axis.ticks.x = element_blank()
       )}, res = 96)
   
-  output$chart_2 <- renderPlot({ placeholder_plot("TODO: Add Chart 2 (e.g., Indexed Line or Histogram + Density)") }, res = 96)
-  output$chart_3 <- renderPlot({ placeholder_plot("TODO: Add Chart 3 (e.g., Calendar Heatmap or Faceted Small Multiples)") }, res = 96)
+  output$chart_2 <- renderPlot({ 
+    #Filter data based on selected industry
+    chart_data <- qcew_clean |>
+      filter(
+        industry_clean == input$selected_industry,
+        annual_avg_emplvl >= input$min_emp,
+        !is.na(annual_avg_wkly_wage),
+        annual_avg_wkly_wage > 0
+      )
+    
+    ggplot(chart_data, aes(x = annual_avg_wkly_wage)) +
+      geom_histogram(
+        aes(y = after_stat(density)),
+        bins = 25,
+        fill = "#90B4D4",
+        color = "white",
+        alpha = 0.8) +
+      geom_density(
+        color = "#D95F02",
+        linewidth = 1.2) +
+      labs(
+        title = "Distribution of County Average Weekly Wages",
+        subtitle = paste("Industry:", input$selected_industry),
+        x = "Average Weekly Wage (USD)",
+        y = "Density",
+        caption = "Source: U.S. Bureau of Labor Statistics (QCEW)") +
+      scale_x_continuous(labels = label_dollar()) +
+      theme_bls()
+  }, res = 96)
+  
+  output$chart_3 <- renderPlot({ 
+    #Filter data based on selected industry 
+    chart_data <- qcew_clean |>
+      filter(
+        annual_avg_emplvl >= input$min_emp,
+        !is.na(workers_per_estab),
+        workers_per_estab > 0) |>
+      group_by(industry_clean) |>
+      summarise(
+        median_size = median(workers_per_estab),
+        .groups = "drop")
+    
+    ggplot(chart_data,
+           aes(
+             x = median_size,
+             y = reorder(industry_clean, median_size))) +
+      geom_col(fill = "#90B4D4") +
+      labs(
+        title = "Median Workplace Size Across Industries",
+        x = "Median Workers per Establishment",
+        y = "Industry") +
+      scale_y_discrete(
+        labels = \(x) stringr::str_wrap(x, width = 20)) + 
+      theme_bls()}, res = 96)
   # ==========================================================================
   # CHARTS 4, 5, 6 (Rhea) - Industry Spotlight
   # ==========================================================================
