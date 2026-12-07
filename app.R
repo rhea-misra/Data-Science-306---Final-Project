@@ -176,34 +176,11 @@ qcew_clean <- qcew_clean |>
       industry_code
     }
   )
-#audit table
-qcew_audit <- tibble(
-  `Audit Check` = c(
-    "Original QCEW rows",
-    "Rows with NAs", 
-    "Non-county / statewide / unassigned rows",
-    "Territory rows",
-    "Total-industry rows",
-    "Remaining county-industry rows"
-  ),
-  Count = c(
-    nrow(qcew_raw),
-    nrow(qcew_na), 
-    sum(str_detect(qcew_raw$area_fips, "(000|999)$")),
-    sum(str_sub(qcew_raw$area_fips, 1, 2) > "56"),
-    sum(qcew_raw$industry_code == "10", na.rm = TRUE),
-    nrow(qcew_clean)
-  )
-)
 
 #cleaning oews_nat 
 oews_nat_clean <- oews_nat |>
    #filter for specific occupations 
-   filter(
-     o_group == "detailed",
-     !is.na(a_median),
-     a_median > 0
-   ) |>
+   filter(o_group == "detailed") |>
    #creating broader occupational families 
    mutate(
      soc_prefix = str_sub(occ_code, 1, 2),
@@ -217,6 +194,34 @@ oews_nat_clean <- oews_nat |>
        TRUE ~ "Other"
      )
    )
+
+#audit table
+audit_table <- tibble(
+  `Audit Check` = c(
+    "Original QCEW rows",
+    "QCEW NA rows", 
+    "QCEW Non-county / statewide / unassigned rows",
+    "QCEW Territory rows",
+    "QCEW Total-industry rows",
+    "Remaining QCEW county-industry rows", 
+    "Original OEWS rows", 
+    "OEWS NA rows", 
+    "OEWS Not Individual Occupations rows", 
+    "Remaining OEWS rows"
+  ),
+  Count = c(
+    nrow(qcew_raw),
+    nrow(qcew_na), 
+    sum(str_detect(qcew_raw$area_fips, "(000|999)$")),
+    sum(str_sub(qcew_raw$area_fips, 1, 2) > "56"),
+    sum(qcew_raw$industry_code == "10", na.rm = TRUE),
+    nrow(qcew_clean), 
+    nrow(oews_nat), 
+    nrow(oews_na), 
+    sum(!oews_nat$o_group == "detailed", na.rm = TRUE), 
+    nrow(oews_nat_clean)
+  )
+)
 
 # --- END STEP 1b -------------------------------------------------------------
 
@@ -291,7 +296,7 @@ ui <- dashboardPage(
       div(
         class = "sidebar-filter-card",
         div(class = "sidebar-card-title", icon("sliders-h"), " Chart Filters"),
-        selectInput("selected_industry", "Category / Sector Filter", choices = filter_choices),
+        selectInput("selected_industry", "Industry Filter", choices = filter_choices),
         sliderInput("min_emp", "Minimum County Employment", min = 0, max = 5000, value = 50, step = 50)
       )
     ),
@@ -545,13 +550,14 @@ ui <- dashboardPage(
         fluidRow(
           box(
             width = 12, status = "primary",
-            h3("TODO: Your Project Title Here (BLS Labor Market Data Story)", style = "margin-top: 0; font-weight: 600;"),
-            p("TODO: Briefly state your Task 1 Focus Area (e.g., Wages/Inflation/Turnover, Industry Spotlight, Geographic Divide, or Career Earnings) and which 2+ BLS datasets you are analyzing.",
+            h3("BLS Industry Spotlight", style = "margin-top: 0; font-weight: 600;"),
+            p("Our project focuses on comparisons across industries and sectors in the US. We will be comparing different industries on wages, total jobs, and workplace size. We used the Quarterly Census of Employment and Wages (QCEW) - County and the Occupational Employment and Wage Statistics (OEWS) - National datasets for this project.",
               style = "color: #4a5568;"),
             tags$ol(
-              tags$li("TODO: Research Question 1..."),
-              tags$li("TODO: Research Question 2..."),
-              tags$li("TODO: Research Question 3...")
+              tags$li("RQ1: Does the average wage differ across sectors? If so, which sector pays the highest average wage and how big is the gap between the highest- and lowest-paying sector?"),
+              tags$li("RQ2: Which sector has the biggest spread in wages?"),
+              tags$li("RQ3: Which sectors have the largest workplaces, and do bigger workplaces pay more?"),
+              tags$li("RQ4: Can workplace size and sector predict a county’s average wage? Which is the stronger predictor?")
             )
           )
         ),
@@ -568,13 +574,13 @@ ui <- dashboardPage(
           box(
             title = "Data Cleaning & Audit Summary",
             status = "warning", solidHeader = TRUE, width = 6,
-            p("TODO: Summarize how you handled missing values (e.g., 2025-10-01 NAs or OEWS suppression), non-county 000/999 rows, territories, and o_group filtering."),
+            p("To clean the QCEW data, we first filtered out rows with non-county, state, and 999 area fips. Next, we removed rows from US territories, keeping the 50 states and DC. Lastly, we filtered out total industry rows to focus on specific industries. For the OEWS data, we filtered for individual occupations to allow for grouping into different sectors. Rows with NAs were kept in the data but removed during calculations and analyses (e.g., na.rm())."),
             tableOutput("audit_table")
           ),
           box(
             title = "Engineered Features Summary",
             status = "success", solidHeader = TRUE, width = 6,
-            p("TODO: List the derived features you created (e.g., Real_Wage, workers_per_estab, spread_ratio, Metro Pay Premium)."),
+            p("The derived feature we created was workers per establishment. It was created by dividing the average number of business from the average employment in each county."),
             tableOutput("features_table")
           )
         )
@@ -597,13 +603,13 @@ ui <- dashboardPage(
         # Chart 1 + Task 3 Summary Table
         fluidRow(
           box(
-            title = "Chart 1 (Task 3 - Weighted vs. Unweighted): e.g., Violin + Boxplot + Weighted Mean",
+            title = "Chart 1: Weighted vs. Unweighted Weekly Wage Across Industries",
             status = "primary", solidHeader = TRUE, width = 7,
             plotOutput("chart_1", height = 340),
             p(tags$b("Insight: "), "TODO: Explain what Chart 1 reveals and note your BLS US000 verification check.", style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
-            title = "Task 3 Summary Table (Typical County vs. Typical Worker)",
+            title = "Summary Table: Typical County vs. Typical Worker Across Industries",
             status = "info", solidHeader = TRUE, width = 5,
             tableOutput("task3_table")
           )
@@ -746,18 +752,18 @@ server <- function(input, output, session) {
   })
   output$kpi_overview_3 <- renderValueBox({
     # TODO: Replace with a third high-level KPI (e.g., number of industries, metros, or years)
-    valueBox(comma(n_distinct(qcew_clean$industry_clean)), "Industries", color = "purple", width = NULL)
+    valueBox(comma(n_distinct(qcew_clean$industry_clean)), "Industries (from QCEW)", color = "purple", width = NULL)
   })
 
   output$audit_table <- renderTable({
     # TODO (Task 2): Build a summary tibble of your real audit counts (raw vs. dropped vs. clean)
-    qcew_audit}, striped = TRUE, width = "100%")
+    audit_table}, striped = TRUE, width = "100%")
 
   output$features_table <- renderTable({
     # TODO (Task 2): List the derived features you engineered and what each measures
     tibble(
       Feature = c("workers_per_estab"),
-      Meaning = c("The average workplace size in a county and business.")
+      Meaning = c("The average workplace size in a county and sector/industry.")
     )
   }, striped = TRUE, width = "100%")
 
@@ -809,7 +815,68 @@ server <- function(input, output, session) {
   }, striped = TRUE, width = "100%")
 
   # TODO: Replace each placeholder_plot(...) below with your real ggplot2 charts!
-  output$chart_1 <- renderPlot({ placeholder_plot("TODO: Add Chart 1 (e.g., Violin + Boxplot + Weighted Mean)") }, res = 96)
+  output$chart_1 <- renderPlot({ 
+    #Filter the county data based on the sidebar selections
+    chart_data <- qcew_clean |>
+      filter(
+        industry_clean == input$selected_industry,
+        annual_avg_emplvl >= input$min_emp,
+        !is.na(annual_avg_wkly_wage),
+        annual_avg_wkly_wage > 0,
+        !is.na(annual_avg_emplvl),
+        annual_avg_emplvl > 0)
+    
+    #Check that observations are available
+    validate(need(nrow(chart_data) > 0,
+           "No counties meet the selected filters."))
+    
+    #Calculate the employment-weighted average wage
+    weighted_avg <- weighted.mean(
+      chart_data$annual_avg_wkly_wage,
+      w = chart_data$annual_avg_emplvl)
+    
+    #Calculate the unweighted county median
+    county_median <- median(
+      chart_data$annual_avg_wkly_wage)
+    
+    #Violin + boxplot + weighted mean visualization
+    ggplot(
+      chart_data,
+      aes(x = industry_clean, y = annual_avg_wkly_wage)) +
+      #Distribution of county wages
+      geom_violin(
+        fill = "#90B4D4",
+        alpha = 0.6,
+        color = "#35658A") +
+      #Median and interquartile range across counties
+      geom_boxplot(
+        width = 0.12,
+        fill = "white",
+        outlier.shape = NA,
+        alpha = 0.8) +
+      #Employment-weighted average wage
+      geom_point(
+        aes(x = industry_clean, y = weighted_avg),
+        color = "#D95F02",
+        size = 4,
+        shape = 18) +
+      labs(
+        title = "County Wage Distribution vs. Worker-Weighted Average",
+        subtitle = paste0(
+          "County median: $", round(county_median, 2),
+          " | Employment-weighted average: $",
+          round(weighted_avg, 2)),
+        x = NULL,
+        y = "Average Weekly Wage (USD)",
+        caption = "Source: U.S. Bureau of Labor Statistics (QCEW)") +
+      scale_y_continuous(
+        labels = label_dollar()) +
+      theme_bls() +
+      theme(
+        axis.text.x = element_blank(),
+        axis.ticks.x = element_blank()
+      )}, res = 96)
+  
   output$chart_2 <- renderPlot({ placeholder_plot("TODO: Add Chart 2 (e.g., Indexed Line or Histogram + Density)") }, res = 96)
   output$chart_3 <- renderPlot({ placeholder_plot("TODO: Add Chart 3 (e.g., Calendar Heatmap or Faceted Small Multiples)") }, res = 96)
   # ==========================================================================
