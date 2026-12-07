@@ -924,7 +924,8 @@ server <- function(input, output, session) {
       labs(
         title = "Median Workplace Size Across Industries",
         x = "Median Workers per Establishment",
-        y = "Industry") +
+        y = "Industry", 
+        caption = "Source: U.S. Bureau of Labor Statistics (QCEW)") +
       scale_y_discrete(
         labels = \(x) stringr::str_wrap(x, width = 20)) + 
       theme_bls()}, res = 96)
