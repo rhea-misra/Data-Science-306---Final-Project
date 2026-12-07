@@ -149,25 +149,6 @@ qcew_na <- qcew_raw |>
   filter(Missing_Count > 0) |>
   arrange(desc(Missing_Count))
 
-#audit table
-qcew_audit <- tibble(
-  `Audit Check` = c(
-    "Original QCEW rows",
-    "Rows with NAs", 
-    "Non-county / statewide / unassigned rows",
-    "Territory rows",
-    "Total-industry rows",
-    "Remaining county-industry rows"
-  ),
-  Count = c(
-    nrow(qcew_raw),
-    nrow(qcew_na), 
-    sum(str_detect(qcew_raw$area_fips, "(000|999)$")),
-    sum(str_sub(qcew_raw$area_fips, 1, 2) > "56"),
-    sum(qcew_raw$industry_code == "10", na.rm = TRUE),
-    nrow(qcew_clean)
-  )
-)
 
 #cleaning qcew 
 qcew_clean <- qcew_raw |> 
@@ -195,6 +176,25 @@ qcew_clean <- qcew_clean |>
       industry_code
     }
   )
+#audit table
+qcew_audit <- tibble(
+  `Audit Check` = c(
+    "Original QCEW rows",
+    "Rows with NAs", 
+    "Non-county / statewide / unassigned rows",
+    "Territory rows",
+    "Total-industry rows",
+    "Remaining county-industry rows"
+  ),
+  Count = c(
+    nrow(qcew_raw),
+    nrow(qcew_na), 
+    sum(str_detect(qcew_raw$area_fips, "(000|999)$")),
+    sum(str_sub(qcew_raw$area_fips, 1, 2) > "56"),
+    sum(qcew_raw$industry_code == "10", na.rm = TRUE),
+    nrow(qcew_clean)
+  )
+)
 
 #cleaning oews_nat 
 oews_nat_clean <- oews_nat |>
@@ -628,26 +628,26 @@ ui <- dashboardPage(
         # Charts 4 & 5
         fluidRow(
           box(
-            title = "Chart 4: TODO (e.g., Dumbbell Range Plot or Horizontal Bar Chart)",
+            title = "Chart 4 (Dumbbell Range): How Spread Out Is Pay Within Each Sector?",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_4", height = 330),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 4.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "Healthcare has by far the biggest spread in pay: its jobs range from about $37K to $238K a year, a $201K gap. Food Preparation has the smallest gap (about $31K). For a typical worker (orange dot), Tech/Math pays the most (about $109K) and Food Preparation the least (about $34K), a gap of roughly $74K a year.", style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
-            title = "Chart 5: TODO (e.g., Scatter / Bubble Plot or State Density)",
+            title = "Chart 5 (Scatter + lm Lines): Do Bigger Workplaces Pay More?",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_5", height = 330),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 5.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "In all three sectors the line slopes upward, so counties with bigger workplaces tend to pay more. The link is strongest in Retail Trade (correlation about 0.51) and weakest in Information/Tech (about 0.13). But the lines sit at very different heights: Information/Tech pays more than Retail at almost every workplace size. Use the sidebar to highlight one sector.", style = "margin-top: 8px; color: #4a5568;")
           )
         ),
 
         # Chart 6
         fluidRow(
           box(
-            title = "Chart 6: TODO (e.g., Choropleth Map, Treemap, or Beeswarm Plot)",
+            title = "Chart 6 (Heatmap): Median Weekly Wage by Sector and Workplace Size",
             status = "primary", solidHeader = TRUE, width = 12,
             plotOutput("chart_6", height = 340),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 6.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "Reading across each row, pay mostly rises as workplaces get bigger (Retail goes from $488 a week under 5 workers to $781 at 25+). But the jumps between rows (sectors) are much larger than the jumps across columns (sizes), so sector looks like a stronger predictor of wage than workplace size. We test this with lm() in Task 5. Healthcare has the largest typical workplaces (median about 14 workers per establishment) and Information/Tech the smallest (about 7). Numbers shown are at the default filter of 50+ employees.", style = "margin-top: 8px; color: #4a5568;")
           )
         )
       ),
@@ -812,9 +812,140 @@ server <- function(input, output, session) {
   output$chart_1 <- renderPlot({ placeholder_plot("TODO: Add Chart 1 (e.g., Violin + Boxplot + Weighted Mean)") }, res = 96)
   output$chart_2 <- renderPlot({ placeholder_plot("TODO: Add Chart 2 (e.g., Indexed Line or Histogram + Density)") }, res = 96)
   output$chart_3 <- renderPlot({ placeholder_plot("TODO: Add Chart 3 (e.g., Calendar Heatmap or Faceted Small Multiples)") }, res = 96)
-  output$chart_4 <- renderPlot({ placeholder_plot("TODO: Add Chart 4 (e.g., Dumbbell Range or Horizontal Bar Chart)") }, res = 96)
-  output$chart_5 <- renderPlot({ placeholder_plot("TODO: Add Chart 5 (e.g., Scatter / Bubble Plot or State Density)") }, res = 96)
-  output$chart_6 <- renderPlot({ placeholder_plot("TODO: Add Chart 6 (e.g., Choropleth Map, Treemap, or Beeswarm Plot)") }, res = 96)
+  # ==========================================================================
+  # CHARTS 4, 5, 6 (Rhea) - Industry Spotlight
+  # ==========================================================================
+  
+  # Colorblind-safe colors, one per QCEW sector (used in Charts 5 and 6)
+  sector_colors <- c(
+    "Healthcare Social Assistance" = "#0072B2",
+    "Information Tech Media"       = "#E69F00",
+    "Retail Trade"                 = "#009E73"
+  )
+  
+  # All 3 sectors, filtered only by the "Minimum County Employment" slider
+  # (Charts 5 and 6 compare sectors, so they keep every sector on screen)
+  all_sectors_data <- reactive({
+    qcew_clean |>
+      filter(
+        annual_avg_emplvl >= input$min_emp,
+        !is.na(workers_per_estab),
+        annual_avg_wkly_wage > 0
+      )
+  })
+  
+  # ---------------------------------------------------------------------------
+  # CHART 4: Dumbbell range plot (OEWS national) -> RQ1 + RQ2
+  # Each line runs from the LOWEST-paid to the HIGHEST-paid job in a sector
+  # (job = one detailed occupation's median annual wage). The dot in the middle
+  # is the sector's employment-weighted average wage. Longer line = bigger spread.
+  # ---------------------------------------------------------------------------
+  output$chart_4 <- renderPlot({
+    chart4_data <- oews_nat_clean |>
+      filter(occupation_family != "Other") |>
+      group_by(occupation_family) |>
+      summarise(
+        lowest_job   = min(a_median, na.rm = TRUE),
+        highest_job  = max(a_median, na.rm = TRUE),
+        weighted_avg = weighted.mean(a_median, w = tot_emp, na.rm = TRUE),
+        n_jobs       = n(),
+        .groups = "drop"
+      ) |>
+      mutate(
+        spread = highest_job - lowest_job,
+        occupation_family = fct_reorder(occupation_family, spread)
+      )
+    
+    ggplot(chart4_data, aes(y = occupation_family)) +
+      geom_segment(aes(x = lowest_job, xend = highest_job, yend = occupation_family),
+                   linewidth = 3, color = "#CBD5E1", lineend = "round") +
+      geom_point(aes(x = lowest_job),  size = 4, color = "#94A3B8") +
+      geom_point(aes(x = highest_job), size = 4, color = "#1E3A5F") +
+      geom_point(aes(x = weighted_avg), size = 4.5, shape = 21,
+                 fill = "#E69F00", color = "white", stroke = 1.2) +
+      geom_text(aes(x = highest_job, label = paste0("gap ", dollar(spread, scale = 1e-3, suffix = "K", accuracy = 1))),
+                hjust = -0.15, size = 3.3, color = "#334155") +
+      scale_x_continuous(labels = dollar_format(scale = 1e-3, suffix = "K"),
+                         expand = expansion(mult = c(0.05, 0.25))) +
+      labs(
+        title    = "Healthcare has the widest pay gap between its jobs",
+        subtitle = "Grey = lowest-paid job, navy = highest-paid job,\norange = average for a typical worker (employment-weighted)",
+        x = "Median annual wage of each occupation", y = NULL,
+        caption  = "Source: BLS OEWS national, detailed occupations.\nTop-coded wages (some physicians) are excluded."
+      ) +
+      theme_bls()
+  }, res = 96)
+  
+  # ---------------------------------------------------------------------------
+  # CHART 5: Scatter plot with lm trend lines (QCEW county) -> RQ3 + RQ4
+  # One point = one county-sector. x = workplace size (log scale), y = weekly wage.
+  # The sector chosen in the sidebar is highlighted; the others fade.
+  # ---------------------------------------------------------------------------
+  output$chart_5 <- renderPlot({
+    chart5_data <- all_sectors_data() |>
+      mutate(is_selected = industry_clean == input$selected_industry)
+    
+    ggplot(chart5_data, aes(x = workers_per_estab, y = annual_avg_wkly_wage, color = industry_clean)) +
+      geom_point(aes(alpha = is_selected), size = 1.3) +
+      geom_smooth(method = "lm", formula = y ~ x, se = FALSE, linewidth = 1.3) +
+      scale_alpha_manual(values = c(`TRUE` = 0.55, `FALSE` = 0.08), guide = "none") +
+      scale_color_manual(values = sector_colors) +
+      scale_x_log10(labels = label_number(accuracy = 1)) +
+      scale_y_continuous(labels = dollar) +
+      coord_cartesian(ylim = c(0, 3000)) +   # zoom in; a few extreme counties sit above $3,000
+      labs(
+        title    = "Bigger workplaces tend to pay more within each sector",
+        subtitle = paste0("Each dot is a county; highlighted: ", input$selected_industry),
+        x = "Workers per establishment (log scale)", y = "Average weekly wage",
+        color = NULL,
+        caption = "Source: BLS QCEW 2024. Lines = lm() fit per sector. Zoomed to $0-$3,000."
+      ) +
+      theme_bls() +
+      guides(color = guide_legend(override.aes = list(alpha = 1, size = 3)))
+  }, res = 96)
+  
+  # ---------------------------------------------------------------------------
+  # CHART 6: Heatmap (QCEW county) -> RQ3 + RQ4
+  # Rows = sector, columns = workplace-size group, color = median weekly wage.
+  # Reading across a row shows if bigger workplaces pay more in that sector;
+  # reading down a column compares sectors at the SAME workplace size.
+  # ---------------------------------------------------------------------------
+  output$chart_6 <- renderPlot({
+    chart6_data <- all_sectors_data() |>
+      mutate(
+        size_group = cut(
+          workers_per_estab,
+          breaks = c(0, 5, 10, 15, 25, Inf),
+          labels = c("Under 5", "5 to 10", "10 to 15", "15 to 25", "25+"),
+          right  = FALSE
+        )
+      ) |>
+      group_by(industry_clean, size_group) |>
+      summarise(
+        median_wage = median(annual_avg_wkly_wage, na.rm = TRUE),
+        n_counties  = n(),
+        .groups = "drop"
+      ) |>
+      filter(n_counties >= 5) |>   # hide cells with too few counties to trust
+      mutate(industry_clean = fct_reorder(industry_clean, median_wage))  # highest-paying sector on top
+    
+    ggplot(chart6_data, aes(x = size_group, y = industry_clean, fill = median_wage)) +
+      geom_tile(color = "white", linewidth = 1.5) +
+      geom_text(aes(label = paste0(dollar(median_wage, accuracy = 1), "\n(", n_counties, " counties)"),
+                    color = median_wage > 1150),
+                size = 3.3, lineheight = 0.9, show.legend = FALSE) +
+      scale_color_manual(values = c(`TRUE` = "white", `FALSE` = "#1E293B")) +
+      scale_fill_gradient(low = "#EFF6FF", high = "#1E3A5F", labels = dollar) +
+      labs(
+        title    = "Median weekly wage by sector and workplace size",
+        subtitle = "Darker = higher pay. Each cell is the median across counties in that group.",
+        x = "Workers per establishment (workplace size)", y = NULL,
+        fill = "Median weekly wage",
+        caption = "Source: BLS QCEW 2024 county data. Cells with fewer than 5 counties are hidden."
+      ) +
+      theme_bls() +
+      theme(panel.grid = element_blank(), legend.key.width = unit(1.6, "cm"))
+  }, res = 96)
 
   # --- TAB 3A OUTPUT: STATISTICAL HYPOTHESIS TEST (Task 5A) ------------------
   output$hypothesis_test_table <- renderTable({
