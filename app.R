@@ -236,9 +236,6 @@ task3_summary <- qcew_clean |>
     unweighted_median = median(
       annual_avg_wkly_wage,
       na.rm = TRUE),
-    unweighted_mean = mean(
-      annual_avg_wkly_wage,
-      na.rm = TRUE),
     # Typical worker
     weighted_avg = weighted.mean(
       annual_avg_wkly_wage,
@@ -248,12 +245,39 @@ task3_summary <- qcew_clean |>
     total_employment = sum(
       annual_avg_emplvl,
       na.rm = TRUE),
-    number_of_counties = n(),
+    number_of_counties = n_distinct(area_fips),
     .groups = "drop") |>
   mutate(
     gap_percent = ((weighted_avg - unweighted_median) /
         unweighted_median) * 100) |>
   arrange(desc(gap_percent))
+
+task3_overall <- qcew_raw |>
+  filter(
+    !str_detect(area_fips, "(000|999)$"),
+    str_sub(area_fips, 1, 2) <= "56",
+    industry_label == "Total_All_Industries", 
+    !is.na(annual_avg_wkly_wage),
+    annual_avg_wkly_wage > 0,
+    !is.na(annual_avg_emplvl),
+    annual_avg_emplvl > 0) |>
+  summarise(
+    industry_clean = "All Industries",
+    unweighted_median = median(annual_avg_wkly_wage),
+    weighted_avg = weighted.mean(
+      annual_avg_wkly_wage,
+      w = annual_avg_emplvl),
+    total_employment = sum(annual_avg_emplvl),
+    number_of_counties = n_distinct(area_fips)) |>
+  mutate(
+    gap_percent = (
+      (weighted_avg - unweighted_median) /
+        unweighted_median
+    ) * 100)
+
+task3_summary <- bind_rows(
+  task3_summary,
+  task3_overall)
 
 # ==============================================================================
 # TODO (STEP 2): RUN YOUR STATISTICAL HYPOTHESIS TEST (Task 5A)
@@ -612,7 +636,7 @@ ui <- dashboardPage(
             title = "Summary Table: Typical County vs. Typical Worker Across Industries",
             status = "info", solidHeader = TRUE, width = 5,
             tableOutput("task3_table"), 
-            p(tags$b("Note:"), "note your BLS US000 verification check.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Note:"), "The calculated average wage of $1426 is approximately 2.26% below the official BLS national average wage of $1459. The calculated average is pretty close to the national average but does not perfectly match. This is possibly due to missing or suppressed county-level observations that are excluded from the dataset but included in the BLS official aggregates.", style = "margin-top: 8px; color: #4a5568;")
           )
         ),
 
