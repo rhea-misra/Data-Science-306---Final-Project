@@ -149,6 +149,9 @@ qcew_na <- qcew_raw |>
   filter(Missing_Count > 0) |>
   arrange(desc(Missing_Count))
 
+qcew_na_rows <- sum(!complete.cases(qcew_raw))
+
+oews_na_rows <- sum(!complete.cases(oews_nat))
 
 #cleaning qcew 
 qcew_clean <- qcew_raw |> 
@@ -211,14 +214,14 @@ audit_table <- tibble(
   ),
   Count = c(
     nrow(qcew_raw),
-    nrow(qcew_na), 
+    qcew_na_rows, 
     sum(str_detect(qcew_raw$area_fips, "(000|999)$")),
     sum(str_sub(qcew_raw$area_fips, 1, 2) > "56"),
     sum(qcew_raw$industry_code == "10", na.rm = TRUE),
     nrow(qcew_clean), 
     nrow(oews_nat), 
-    nrow(oews_na), 
-    sum(!oews_nat$o_group == "detailed", na.rm = TRUE), 
+    oews_na_rows, 
+    sum(oews_nat$o_group != "detailed", na.rm = TRUE), 
     nrow(oews_nat_clean)
   )
 )
@@ -598,7 +601,7 @@ ui <- dashboardPage(
           box(
             title = "Data Cleaning & Audit Summary",
             status = "warning", solidHeader = TRUE, width = 6,
-            p("To clean the QCEW data, we first filtered out rows with non-county, state, and 999 area fips. Next, we removed rows from US territories, keeping the 50 states and DC. Lastly, we filtered out total industry rows to focus on specific industries. For the OEWS data, we filtered for individual occupations to allow for grouping into different sectors. Rows with NAs were kept in the data but removed during calculations and analyses (e.g., na.rm())."),
+            p("To clean the QCEW data, we first filtered out rows with non-county, state, and 999 area fips. Next, we removed rows from US territories, keeping the 50 states and DC. Lastly, we filtered out total industry rows to focus on specific industries. For the OEWS data, we filtered for individual occupations to allow for grouping into different sectors. Rows with NAs were kept in the data, specific NA values were removed during calculations and analyses (e.g., na.rm())."),
             tableOutput("audit_table")
           ),
           box(
@@ -630,7 +633,7 @@ ui <- dashboardPage(
             title = "Chart 1 (Boxplot + Violin): Weighted vs. Unweighted Weekly Wage Across Industries",
             status = "primary", solidHeader = TRUE, width = 7,
             plotOutput("chart_1", height = 340),
-            p(tags$b("Insight: "), "Across industries, the weighted average county wage is consistently higher than the unweighted median county wage. This suggests that counties with a larger workforce have higher average weekly wages. The greatest difference between weighted and unweighted wages occurs in the Information Technology and Media industry. This can suggest that employment in the Information Technology and Media industry is more heavily concentrated in counties with higher wages compared to the other two industries. Use the sidebar filter to see the boxplot and violin plot for a selected industry.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "Across industries, the weighted average county wage is consistently higher than the unweighted median county wage. This indicates that counties with greater employment contribute disproportionately to the overall wage average. The greatest difference between weighted and unweighted wages occurs in the Information Technology and Media industry. This can suggest that employment in the Information Technology and Media industry is more heavily concentrated in counties with higher wages compared to the other two industries. Use the sidebar filter to see the boxplot and violin plot for a selected industry.", style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
             title = "Summary Table: Typical County vs. Typical Worker Across Industries",
@@ -646,13 +649,13 @@ ui <- dashboardPage(
             title = "Chart 2 (Histogram + Density): What is the Distribution of Wage Across Industries?",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_2", height = 330),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 2.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "The distributions of county-level average weekly wages vary across industries. The Information Technology and Media Industry exhibits a particularly pronounced right skew, indicating that a relatively small number of counties have substantially higher average wages than the majority. The distribution of average wage in the Healthcare Social Assistance Industry appears more symmetric by comparison, while the distribution of average wage in the Retail Trade industry also exhibits a right-skewed distribution. These patterns suggest that there are a small number of high-wage counties in all three industries.", style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
-            title = "Chart 3 (Bar Chart): Which Industry has the Largest Workplace?",
+            title = "Chart 3 (Bar Chart): Which Industry has the Largest Average Workplace?",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_3", height = 330),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 3.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "Comparing the median workplace size across industries, the Healthcare Social Assistance industry has the largest median workplace size, followed by the Retail Trade industry. This suggests that the typical workplace in the Healthcare Social Assistance industry employ more workers than those in the other industries. Interestingly, the Information Tech and Media industry has the lowest median workplace size despite having higher wages than the other industries.", style = "margin-top: 8px; color: #4a5568;")
           )
         ),
 
@@ -945,6 +948,10 @@ server <- function(input, output, session) {
              x = median_size,
              y = reorder(industry_clean, median_size))) +
       geom_col(fill = "#90B4D4") +
+      geom_text(
+        aes(label = round(median_size, 1)),
+        hjust = -0.3,
+        size = 3.5) +
       labs(
         title = "Median Workplace Size Across Industries",
         x = "Median Workers per Establishment",
@@ -952,6 +959,8 @@ server <- function(input, output, session) {
         caption = "Source: U.S. Bureau of Labor Statistics (QCEW)") +
       scale_y_discrete(
         labels = \(x) stringr::str_wrap(x, width = 20)) + 
+      scale_x_continuous(
+        expand = expansion(mult = c(0, 0.15))) +
       theme_bls()}, res = 96)
   # ==========================================================================
   # CHARTS 4, 5, 6 (Rhea) - Industry Spotlight
@@ -1009,7 +1018,7 @@ server <- function(input, output, session) {
       scale_x_continuous(labels = dollar_format(scale = 1e-3, suffix = "K"),
                          expand = expansion(mult = c(0.05, 0.25))) +
       labs(
-        title    = "Healthcare has the widest pay gap between its jobs",
+        title    = str_wrap("Healthcare has the widest pay gap between its jobs", width = 45),
         subtitle = "Grey = lowest-paid job, navy = highest-paid job,\norange = average for a typical worker (employment-weighted)",
         x = "Median annual wage of each occupation", y = NULL,
         caption  = "Source: BLS OEWS national, detailed occupations.\nTop-coded wages (some physicians) are excluded."
