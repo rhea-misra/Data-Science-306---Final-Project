@@ -143,12 +143,12 @@ qcew_industries <- c(
   # , "31_33" = "Manufacturing"
   # , "72"    = "Accommodation_Food_Services"
   # , "52"    = "Finance_Insurance"
-  # , "54"    = "Professional_Scientific_Tech_Services"
+   , "54"    = "Professional_Scientific_Tech_Services"
   # , "21"    = "Mining_Oil_Gas_Extraction"
   # , "23"    = "Construction"
   # , "48_49" = "Transportation_Warehousing"
   # , "61"    = "Educational_Services_Private"
-  # , "71"    = "Arts_Entertainment_Recreation"
+   , "71"    = "Arts_Entertainment_Recreation"
 )
 
 fetch_qcew_counties <- function(year = 2024, quarter = "a", industries = qcew_industries) {
