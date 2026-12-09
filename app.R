@@ -633,7 +633,7 @@ ui <- dashboardPage(
             title = "Chart 1 (Boxplot + Violin): Weighted vs. Unweighted Weekly Wage Across Industries",
             status = "primary", solidHeader = TRUE, width = 7,
             plotOutput("chart_1", height = 340),
-            p(tags$b("Insight: "), "Across industries, the weighted average county wage is consistently higher than the unweighted median county wage. This indicates that counties with greater employment contribute disproportionately to the overall wage average. The greatest difference between weighted and unweighted wages occurs in the Information Technology and Media industry. This can suggest that employment in the Information Technology and Media industry is more heavily concentrated in counties with higher wages compared to the other two industries. Use the sidebar filter to see the boxplot and violin plot for a selected industry.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "Across industries, the weighted average county wage is consistently higher than the unweighted median county wage. This indicates that counties with greater employment contribute disproportionately to the overall wage average. The greatest difference between weighted and unweighted wages occurs in the Information Technology and Media industry, followed by the Arts Entertainment Recreation industry. This can suggest that employment in these two industries are more heavily concentrated in counties with higher wages compared to the other industries. Use the sidebar filter to see the boxplot and violin plot for a selected industry.", style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
             title = "Summary Table: Typical County vs. Typical Worker Across Industries",
@@ -649,13 +649,13 @@ ui <- dashboardPage(
             title = "Chart 2 (Histogram + Density): What is the Distribution of Wage Across Industries?",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_2", height = 330),
-            p(tags$b("Insight: "), "The distributions of county-level average weekly wages vary across industries. The Information Technology and Media Industry exhibits a particularly pronounced right skew, indicating that a relatively small number of counties have substantially higher average wages than the majority. The distribution of average wage in the Healthcare Social Assistance Industry appears more symmetric by comparison, while the distribution of average wage in the Retail Trade industry also exhibits a right-skewed distribution. These patterns suggest that there are a small number of high-wage counties in all three industries.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "The distributions of county-level average weekly wages vary across industries. The Information Technology and Media industry and the Arts Entertainment Recreation industry exhibit particularly pronounced right skew in their distributions, indicating that a relatively small number of counties have substantially higher average wages than the typical county. The distribution of average wage in the Healthcare Social Assistance Industry appears more symmetric by comparison, while the distributions of average wage in the Retail Trade industry and the Professional Scientific Tech Services industry also exhibit a right-skewed pattern. Use the sidebar filter to see the distribution of average weekly wage for the selected industry.", style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
             title = "Chart 3 (Bar Chart): Which Industry has the Largest Average Workplace?",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_3", height = 330),
-            p(tags$b("Insight: "), "Comparing the median workplace size across industries, the Healthcare Social Assistance industry has the largest median workplace size, followed by the Retail Trade industry. This suggests that the typical workplace in the Healthcare Social Assistance industry employ more workers than those in the other industries. Interestingly, the Information Tech and Media industry has the lowest median workplace size despite having higher wages than the other industries.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "Comparing the median workplace size across industries, the Healthcare Social Assistance industry has the largest median workplace size, followed by the Retail Trade industry. This suggests that the typical workplace in the Healthcare Social Assistance industry employ more workers than those in the other industries. Interestingly, the Professional Scientific Tech Services industry and the Information Tech and Media industry have the lowest median workplace sizes despite having higher wages than the other industries.", style = "margin-top: 8px; color: #4a5568;")
           )
         ),
 
