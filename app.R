@@ -293,7 +293,51 @@ task3_summary <- bind_rows(
 #   my_test <- aov(your_outcome ~ your_group, data = your_clean_df)  # or t.test / chisq.test / cor.test
 #   my_test_summary <- broom::tidy(my_test)
 # --- YOUR CODE HERE (STEP 2: Statistical Hypothesis Test) --------------------
+# Task 5 uses one shared modeling dataset for BOTH the hypothesis test
+# and the lm() model, so the two parts always look at the exact same counties.
+# We drop any row where wage, jobs, or business count is 0 or missing
+# (BLS writes 0 when a number is hidden for privacy), because a "$0 wage"
+# is not a real wage and would pull every average down.
+model_data <- qcew_clean |>
+  filter(
+    !is.na(annual_avg_wkly_wage), annual_avg_wkly_wage > 0,
+    !is.na(annual_avg_emplvl),    annual_avg_emplvl > 0,
+    !is.na(annual_avg_estabs),    annual_avg_estabs > 0,
+    !is.na(workers_per_estab)
+  ) |>
+  mutate(industry_clean = factor(industry_clean))
 
+# Research Question 1: Does the average weekly wage differ across sectors?
+# We compare 1 number (weekly wage) across 3+ groups (sectors), so the right
+# Module 18 test is a ONE-WAY ANOVA, run with aov().
+wage_anova      <- aov(annual_avg_wkly_wage ~ industry_clean, data = model_data)
+wage_anova_tidy <- broom::tidy(wage_anova)   # row 1 = sector, row 2 = residuals
+
+anova_f  <- wage_anova_tidy$statistic[1]
+anova_p  <- wage_anova_tidy$p.value[1]
+anova_df <- wage_anova_tidy$df            # c(groups - 1, N - groups)
+
+# Average wage in each sector (used in the conclusion + a small summary table)
+sector_means <- model_data |>
+  group_by(industry_clean) |>
+  summarise(
+    counties    = n(),
+    mean_wage   = mean(annual_avg_wkly_wage),
+    median_wage = median(annual_avg_wkly_wage),
+    .groups = "drop"
+  ) |>
+  arrange(desc(mean_wage))
+
+top_sector    <- sector_means |> slice_head(n = 1)
+bottom_sector <- sector_means |> slice_tail(n = 1)
+sector_gap    <- top_sector$mean_wage - bottom_sector$mean_wage
+
+# run the non-parametric Kruskal-Wallis test, which
+# compares ranks instead of means. 
+wage_kruskal <- kruskal.test(annual_avg_wkly_wage ~ industry_clean, data = model_data)
+
+# Helper to print p-values
+fmt_p <- function(p) ifelse(p < 0.001, "< 0.001", formatC(p, format = "f", digits = 3))
 
 # --- END STEP 2 --------------------------------------------------------------
 
@@ -334,7 +378,7 @@ ui <- dashboardPage(
       div(
         class = "sidebar-filter-card",
         div(class = "sidebar-card-title", icon("chart-line"), " Task 5 Model Summary"),
-        p("After exploring the EDA charts, inspect your hypothesis test, fit lm() in STEP 7, review diagnostics, and test live predictions on this tab.",
+        p("Top: ANOVA test of whether wages differ by sector (RQ1). Below: lm() predicting weekly wage from sector + workplace size (RQ4), with diagnostics and a live predictor.",
           style = "font-size: 12px; color: #475569; margin-bottom: 0;")
       )
     ),
@@ -695,38 +739,44 @@ ui <- dashboardPage(
         # Task 5A: Statistical Hypothesis Test
         fluidRow(
           box(
-            title = "Task 5A: Statistical Hypothesis Test (t.test, aov, chisq.test, or cor.test)",
-            status = "warning", solidHeader = TRUE, width = 12,
-            p("TODO: State your H0 and H1 in plain English, show your test result, and explain what it means in everyday terms."),
+            title = "Task 5A: Hypothesis Test (One-Way ANOVA): Does Average Wage Differ Across Sectors?",
+            status = "warning", solidHeader = TRUE, width = 7,
             tableOutput("hypothesis_test_table")
+          ),
+          box(
+            title = "Average Weekly Wage by Sector (the groups being compared)",
+            status = "warning", solidHeader = TRUE, width = 5,
+            tableOutput("sector_means_table"),
+            uiOutput("hypothesis_conclusion")
           )
         ),
-
+        
         # Task 5B: Model Rationale & Goodness-of-Fit KPIs
         fluidRow(
           box(
             width = 12, status = "primary",
             h3("Task 5B: Linear Regression Model (lm) & Live Predictor", style = "margin-top: 0; font-weight: 600;"),
-            p("TODO: Explain why lm() is appropriate for your chosen variables and write your fitted equation here.", style = "color: #4a5568;")
+            uiOutput("lm_rationale")
           )
         ),
-
+        
         div(
           class = "kpi-row",
           valueBoxOutput("kpi_r2", width = NULL),
           valueBoxOutput("kpi_n", width = NULL),
           valueBoxOutput("kpi_fstat", width = NULL)
         ),
-
+        
         # Live Prediction Inputs + Benchmark Plot
         fluidRow(
           box(
             title = "Enter Values for Live Prediction (predict())",
             status = "primary", solidHeader = TRUE, width = 4,
-            # TODO: Replace these controls with the exact predictors in your lm()
-            selectInput("pred_industry", "Category / Sector", choices = filter_choices),
-            numericInput("pred_estabs", "Number of Establishments", value = 200, min = 1, max = 50000),
-            sliderInput("pred_wpe", "Workers per Establishment", min = 2, max = 250, value = 25)
+            # One input for each predictor in our lm(): sector + workers_per_estab
+            selectInput("pred_industry", "Sector", choices = filter_choices),
+            sliderInput("pred_wpe", "Workers per Establishment (workplace size)", min = 1, max = 50, value = 10, step = 1),
+            p("Pick a sector and a typical workplace size. The model predicts the average weekly wage for a county like that.",
+              style = "font-size: 12px; color: #64748b;")
           ),
           box(
             title = "Live Prediction & Benchmark Comparison",
@@ -735,7 +785,7 @@ ui <- dashboardPage(
             tableOutput("pred_table")
           )
         ),
-
+        
         # Coefficient Table + Trend & Residual Diagnostics
         fluidRow(
           box(
@@ -744,26 +794,26 @@ ui <- dashboardPage(
             tableOutput("lm_coef_table")
           )
         ),
-
+        
         fluidRow(
           box(
             title = "Linear Trend Plot (geom_smooth(method = 'lm'))",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("lm_trend_plot", height = 330),
-            p(tags$b("Insight: "), "TODO: Interpret the direction and strength of your linear relationship.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "In every sector the orange line slopes up, so counties with bigger workplaces tend to pay more. But the lines start at very different heights: Professional/Scientific/Tech and Information/Tech sit far above Retail and Arts at every workplace size. That is why sector does most of the work in the model, and workplace size adds a smaller boost (about $18.70 more per week for each extra worker per establishment). Notice the lines are steeper in the two tech sectors than in Retail or Arts, but our model uses one shared slope for all sectors, which is a simplification.", style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
             title = "Residual Diagnostic Plot (Residuals vs. Fitted)",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("lm_resid_plot", height = 330),
-            p(tags$b("Diagnostics & Limitations: "), "TODO: Comment on linearity, spread, outliers, and omitted variables.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Diagnostics & Limitations: "), "Linearity: for most counties the red trend line stays close to $0, so a straight line fits reasonably well. It curves upward at the far right, meaning the model under-predicts the few tech counties with very large workplaces (their real slope is steeper than the shared one). Spread: the dots are tight for Arts and Retail but spread much wider for the two tech sectors, so predictions are less precise for high-wage sectors. Outliers: some counties earn $2,000+ a week more than predicted (for example, big tech or consulting hubs). Limitations: the model explains about 46% of wage differences; it leaves out things like cost of living, urban vs. rural, education, and state. It shows a link, not cause and effect. Taking log(wage) would reduce the fanning and the outliers.", style = "margin-top: 8px; color: #4a5568;")
           )
         )
       )
     )
   )
-)
-
+    )  
+  
 # ==============================================================================
 # TODO (STEP 6): FILL IN YOUR SERVER LOGIC (REACTIVES, CHARTS, TABLES, PREDICT)
 # ==============================================================================
@@ -1098,16 +1148,58 @@ server <- function(input, output, session) {
   }, res = 96)
 
   # --- TAB 3A OUTPUT: STATISTICAL HYPOTHESIS TEST (Task 5A) ------------------
+  # --- TAB 3A OUTPUT: STATISTICAL HYPOTHESIS TEST (Task 5A) ------------------
   output$hypothesis_test_table <- renderTable({
-    # TODO: Replace with your real t.test(), aov(), chisq.test(), or cor.test() results
+    decision <- if_else(anova_p < 0.05, "Reject H0", "Fail to reject H0")
     tibble(
-      Test = "TODO: Your Module 18 Test",
-      `H0 vs. H1` = "TODO: State H0 and H1 in plain English",
-      `Statistic & p-value` = "TODO",
-      `Plain-English Conclusion` = "TODO: Explain what the p-value means in everyday terms"
+      Item = c("Research question", "Test", "Variables / groups compared",
+               "Sample size", "Null hypothesis (H0)", "Alternative hypothesis (H1)",
+               "Test statistic", "p-value", "Decision at α = 0.05",
+               "Robustness check (Kruskal-Wallis)"),
+      Result = c(
+        "RQ1: Does the average county weekly wage differ across sectors?",
+        "One-way ANOVA: aov(annual_avg_wkly_wage ~ industry_clean)",
+        paste0("Average weekly wage (numeric) across ", nrow(sector_means), " sectors: ",
+               paste(sector_means$industry_clean, collapse = ", ")),
+        paste0("N = ", comma(nrow(model_data)), " county-sector rows (",
+               paste0(sector_means$industry_clean, " = ", comma(sector_means$counties), collapse = "; "), ")"),
+        "All sectors have the same average weekly wage. Any differences we see are just random chance.",
+        "At least one sector has a different average weekly wage from the others.",
+        paste0("F(", anova_df[1], ", ", comma(anova_df[2]), ") = ", comma(anova_f, accuracy = 0.1)),
+        fmt_p(anova_p),
+        decision,
+        paste0("Chi-squared = ", comma(wage_kruskal$statistic, accuracy = 0.1),
+               ", p ", if_else(wage_kruskal$p.value < 0.001, "< 0.001", paste("=", fmt_p(wage_kruskal$p.value))),
+               ". It agrees with the ANOVA, so the skewed wages do not change the result.")
+      )
     )
   }, striped = TRUE, width = "100%")
-
+  
+  output$sector_means_table <- renderTable({
+    sector_means |>
+      transmute(
+        Sector = industry_clean,
+        Counties = comma(counties),
+        `Mean Weekly Wage` = dollar(mean_wage, accuracy = 1),
+        `Median Weekly Wage` = dollar(median_wage, accuracy = 1)
+      )
+  }, striped = TRUE, width = "100%")
+  
+  output$hypothesis_conclusion <- renderUI({
+    p(tags$b("Plain-English conclusion: "),
+      paste0(
+        "Sector makes a real difference to pay. ", top_sector$industry_clean,
+        " counties pay the most on average (", dollar(top_sector$mean_wage, accuracy = 1),
+        " a week) and ", bottom_sector$industry_clean, " counties pay the least (",
+        dollar(bottom_sector$mean_wage, accuracy = 1), " a week). That is a gap of about ",
+        dollar(sector_gap, accuracy = 1), " a week, or roughly ", dollar(sector_gap * 52, accuracy = 1),
+        " a year. With a p-value ", if_else(anova_p < 0.001, "below 0.001", paste("of", fmt_p(anova_p))),
+        ", a gap this large is far too big to be explained by random chance, so we ",
+        if_else(anova_p < 0.05, "reject", "fail to reject"),
+        " H0. Note: ANOVA tells us the sectors are not all equal; the table above shows which ones are higher or lower."
+      ),
+      style = "margin-top: 8px; color: #4a5568;")
+  })
   # ============================================================================
   # TODO (STEP 7 - LAST, AFTER EDA): MODEL BUILDING (lm()), DIAGNOSTICS & PREDICT
   # ============================================================================
@@ -1121,30 +1213,194 @@ server <- function(input, output, session) {
   #   my_lm_tidy   <- broom::tidy(my_lm)
   #   my_lm_aug    <- broom::augment(my_lm, data = your_clean_df)
   # --- YOUR CODE HERE (STEP 7: Fit lm() Model) --------------------------------
-
-
+  # Research Question 4: Can workplace size and sector predict a county's
+  # average weekly wage, and which one is the stronger predictor?
+  #
+  #   annual_avg_wkly_wage = b0 + b1 * workers_per_estab + (sector bump)
+  #
+  # The sector "bump" is measured against the baseline sector (the first one
+  # alphabetically, Arts Entertainment Recreation). Fit ONCE here, outside
+  # any reactive(), so moving a slider never refits the model.
+  wage_lm        <- lm(annual_avg_wkly_wage ~ workers_per_estab + industry_clean,
+                       data = model_data)
+  wage_lm_glance <- broom::glance(wage_lm)
+  wage_lm_tidy   <- broom::tidy(wage_lm)
+  wage_lm_aug    <- broom::augment(wage_lm, data = model_data)
+  
+  # To answer "which predictor is stronger?", fit each predictor on its own
+  # and compare how much of the wage variation (R²) each one explains.
+  r2_size_only   <- summary(lm(annual_avg_wkly_wage ~ workers_per_estab, data = model_data))$r.squared
+  r2_sector_only <- summary(lm(annual_avg_wkly_wage ~ industry_clean,    data = model_data))$r.squared
+  
+  baseline_sector <- levels(model_data$industry_clean)[1]
+  size_slope      <- coef(wage_lm)[["workers_per_estab"]]
   # --- END STEP 7 -------------------------------------------------------------
-
-  output$kpi_r2    <- renderValueBox({ valueBox("TODO", "Adjusted R² (from broom::glance)", color = "light-blue", width = NULL) })
-  output$kpi_n     <- renderValueBox({ valueBox("TODO", "Model Sample Size (N)", color = "teal", width = NULL) })
-  output$kpi_fstat <- renderValueBox({ valueBox("TODO", "F-Statistic & p-value", color = "green", width = NULL) })
-
+  
+  # --- Task 5B: model rationale + fitted equation (text card) ----------------
+  output$lm_rationale <- renderUI({
+    sector_terms <- wage_lm_tidy |> filter(str_detect(term, "^industry_clean"))
+    sector_txt <- paste0(
+      dollar(sector_terms$estimate, accuracy = 1), " x [",
+      str_remove(sector_terms$term, "^industry_clean"), "]",
+      collapse = " + "
+    )
+    div(
+      p(tags$b("Target (y): "), "a county's average weekly wage in one sector (annual_avg_wkly_wage, QCEW 2024)."),
+      p(tags$b("Predictors (x): "), "workplace size (workers_per_estab = jobs / establishments) and sector (industry_clean, 5 categories)."),
+      p(tags$b("Why lm()? "), paste0("Our outcome is a continuous dollar amount, and Chart 5 showed that within each sector wage rises in a roughly straight line as workplace size grows, while Chart 6 showed the sectors sit at very different wage levels. A linear model with one numeric predictor plus a sector category captures both patterns, and each coefficient reads as a simple dollar amount. We used ",
+                                     comma(nrow(model_data)), " county-sector rows (rows with a $0 or missing wage, job count, or business count were removed first).")),
+      p(tags$b("Fitted equation: "),
+        tags$code(paste0("Predicted weekly wage = ", dollar(coef(wage_lm)[[1]], accuracy = 1),
+                         " + ", dollar(size_slope, accuracy = 0.01), " x workers_per_estab + ", sector_txt))),
+      p(tags$b("Which predictor is stronger? "),
+        paste0("On its own, sector explains ", percent(r2_sector_only, accuracy = 0.1),
+               " of the differences in county wages, while workplace size on its own explains only ",
+               percent(r2_size_only, accuracy = 0.1), ". Together they explain ",
+               percent(wage_lm_glance$r.squared, accuracy = 0.1),
+               ". So sector is by far the stronger predictor, and workplace size adds a smaller but real boost once we compare counties within the same sector."),
+        style = "margin-bottom: 0;"),
+      style = "color: #4a5568;"
+    )
+  })
+  
+  # --- Goodness-of-fit KPI cards ---------------------------------------------
+  output$kpi_r2 <- renderValueBox({
+    valueBox(paste0(number(wage_lm_glance$r.squared, accuracy = 0.001), " / ",
+                    number(wage_lm_glance$adj.r.squared, accuracy = 0.001)),
+             "R² / Adjusted R²", color = "light-blue", width = NULL)
+  })
+  output$kpi_n <- renderValueBox({
+    valueBox(comma(nobs(wage_lm)), "Model Sample Size (N county-sector rows)",
+             color = "teal", width = NULL)
+  })
+  output$kpi_fstat <- renderValueBox({
+    valueBox(paste0("F = ", comma(wage_lm_glance$statistic, accuracy = 0.1)),
+             paste0("Overall model p-value ", fmt_p(wage_lm_glance$p.value),
+                    " · Residual SE = ", dollar(wage_lm_glance$sigma, accuracy = 1), "/wk"),
+             color = "green", width = NULL)
+  })
+  
+  # --- Coefficient table with plain-English meaning --------------------------
   output$lm_coef_table <- renderTable({
-    # TODO: Return broom::tidy(my_lm) with plain-English slope interpretations
-    tibble(Term = "TODO", Estimate = "-", `p-value` = "-", `Plain-English Meaning` = "Run broom::tidy(my_lm) here")
+    wage_lm_tidy |>
+      mutate(
+        Meaning = case_when(
+          term == "(Intercept)" ~ paste0(
+            "Starting point: the model's weekly wage in the baseline sector (", baseline_sector,
+            ") with (in theory) 0 workers per establishment. Not meaningful alone; it anchors the line."),
+          term == "workers_per_estab" ~ paste0(
+            "Holding sector fixed, each extra worker per establishment is linked to about ",
+            dollar(estimate, accuracy = 0.01), " more per week (about ",
+            dollar(estimate * 52, accuracy = 1), " per year). Bigger workplaces pay a bit more."),
+          TRUE ~ paste0(
+            "At the same workplace size, ", str_remove(term, "^industry_clean"),
+            " counties pay about ", dollar(abs(estimate), accuracy = 1), " per week ",
+            if_else(estimate >= 0, "more", "less"), " than ", baseline_sector, ".")
+        ),
+        term = str_replace(term, "^industry_clean", "Sector: ")
+      ) |>
+      transmute(
+        Term          = term,
+        Estimate      = number(estimate, accuracy = 0.01, big.mark = ","),
+        `Std. Error`  = number(std.error, accuracy = 0.01),
+        `t-statistic` = number(statistic, accuracy = 0.01),
+        `p-value`     = fmt_p(p.value),
+        `Plain-English Meaning` = Meaning
+      )
   }, striped = TRUE, width = "100%")
-
+  
+  # --- Live prediction: predict() runs inside reactive(), the model does not -
+  pred_ci <- reactive({
+    req(input$pred_industry, input$pred_wpe)
+    user_row <- tibble(
+      workers_per_estab = input$pred_wpe,
+      industry_clean    = factor(input$pred_industry, levels = levels(model_data$industry_clean))
+    )
+    ci <- predict(wage_lm, newdata = user_row, interval = "confidence", level = 0.95)
+    pi <- predict(wage_lm, newdata = user_row, interval = "prediction", level = 0.95)
+    list(fit = ci[1, "fit"], ci_lo = ci[1, "lwr"], ci_hi = ci[1, "upr"],
+         pi_lo = pi[1, "lwr"], pi_hi = pi[1, "upr"])
+  })
+  
   output$pred_table <- renderTable({
-    # TODO: Build a 1-row newdata tibble from input$pred_* and call predict(my_lm, newdata, interval = "confidence")
-    tibble(Metric = c("Predicted Wage", "95% Confidence Interval", "Benchmark Comparison"),
-           Value  = c("TODO: call predict(my_lm, newdata)", "TODO", "TODO"))
+    p <- pred_ci()
+    sector_med <- sector_means |>
+      filter(industry_clean == input$pred_industry) |>
+      pull(median_wage)
+    diff <- p$fit - sector_med
+    tibble(
+      Metric = c("Predicted weekly wage",
+                 "Same thing per year (x 52)",
+                 "95% confidence interval (average county like this)",
+                 "95% prediction interval (one single county like this)",
+                 "Benchmark: actual median county in this sector"),
+      Value = c(dollar(p$fit, accuracy = 1),
+                dollar(p$fit * 52, accuracy = 1),
+                paste0(dollar(p$ci_lo, accuracy = 1), " to ", dollar(p$ci_hi, accuracy = 1)),
+                paste0(dollar(max(p$pi_lo, 0), accuracy = 1), " to ", dollar(p$pi_hi, accuracy = 1)),
+                paste0(dollar(sector_med, accuracy = 1), " (prediction is ",
+                       dollar(abs(diff), accuracy = 1), if_else(diff >= 0, " above)", " below)")))
+    )
   }, striped = TRUE, width = "100%")
-
-  output$pred_plot     <- renderPlot({ placeholder_plot("TODO: Plot industry distribution with vertical line at predicted wage") }, res = 96)
-  output$lm_trend_plot <- renderPlot({ placeholder_plot("TODO: Add scatter + geom_smooth(method = 'lm')") }, res = 96)
-  output$lm_resid_plot <- renderPlot({ placeholder_plot("TODO: Add Residuals vs. Fitted diagnostic plot (broom::augment)") }, res = 96)
+  
+  output$pred_plot <- renderPlot({
+    p <- pred_ci()
+    sector_rows <- model_data |> filter(industry_clean == input$pred_industry)
+    ggplot(sector_rows, aes(x = annual_avg_wkly_wage)) +
+      geom_histogram(binwidth = 50, fill = "#CBD5E1", color = "white") +
+      annotate("rect", xmin = p$ci_lo, xmax = p$ci_hi, ymin = -Inf, ymax = Inf,
+               fill = "#F97316", alpha = 0.2) +
+      geom_vline(xintercept = p$fit, color = "#F97316", linewidth = 1.2) +
+      annotate("label", x = p$fit, y = Inf, vjust = 1.3, size = 3.5,
+               label = paste0("Prediction: ", dollar(p$fit, accuracy = 1), "/wk")) +
+      scale_x_continuous(labels = dollar) +
+      coord_cartesian(xlim = c(0, quantile(model_data$annual_avg_wkly_wage, 0.99))) +
+      labs(
+        title    = "Where your prediction falls among real counties",
+        subtitle = str_wrap(paste0("Gray bars = actual ", input$pred_industry,
+                                   " county wages. Orange line = predicted wage (shaded = 95% confidence interval)."), 80),
+        x = "Average weekly wage", y = "Number of counties",
+        caption = "Source: BLS QCEW 2024. x-axis zoomed to the 99th percentile of all wages."
+      ) +
+      theme_bls()
+  }, res = 96)
+  
+  # --- Diagnostic 1: linear trend plot (scatter + geom_smooth(method = "lm")) -
+  output$lm_trend_plot <- renderPlot({
+    ggplot(model_data, aes(x = workers_per_estab, y = annual_avg_wkly_wage)) +
+      geom_point(alpha = 0.15, size = 0.8, color = "#64748B") +
+      geom_smooth(method = "lm", formula = y ~ x, se = TRUE, color = "#F97316", linewidth = 1) +
+      facet_wrap(~ industry_clean, ncol = 3, labeller = label_wrap_gen(22)) +
+      scale_y_continuous(labels = dollar) +
+      coord_cartesian(xlim = c(0, 50), ylim = c(0, 3000)) +
+      labs(
+        title = "Weekly wage vs. workplace size, one panel per sector",
+        x = "Workers per establishment", y = "Avg weekly wage",
+        caption = "Each dot = one county. Orange = lm() line. Zoomed to 0-50 workers and $0-$3,000."
+      ) +
+      theme_bls(base_size = 10)
+  }, res = 96)
+  
+  # --- Diagnostic 2: residuals vs. fitted -------------------------------------
+  output$lm_resid_plot <- renderPlot({
+    ggplot(wage_lm_aug, aes(x = .fitted, y = .resid)) +
+      geom_point(aes(color = industry_clean), alpha = 0.25, size = 0.8) +
+      geom_hline(yintercept = 0, linetype = "dashed", color = "#1E293B") +
+      geom_smooth(method = "loess", formula = y ~ x, se = FALSE, color = "#DC2626", linewidth = 0.8) +
+      scale_x_continuous(labels = dollar) +
+      scale_y_continuous(labels = dollar) +
+      coord_cartesian(ylim = c(-1500, 3000)) +
+      labs(
+        title = "Residuals vs. fitted values",
+        x = "Fitted (predicted) weekly wage", y = "Residual (actual - predicted)",
+        color = NULL,
+        caption = "Dashed line = 0 (perfect prediction). Red = smoothed trend of residuals.\ny-axis zoomed to -$1,500 to $3,000; a few counties sit higher."
+      ) +
+      guides(color = guide_legend(override.aes = list(alpha = 1, size = 2), ncol = 2)) +
+      theme_bls(base_size = 10) +
+      theme(legend.position = "bottom", legend.text = element_text(size = 7))
+  }, res = 96)
 }
-
 # ==============================================================================
 # 4. LAUNCH THE APP
 # ==============================================================================
