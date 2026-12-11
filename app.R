@@ -53,6 +53,16 @@ theme_bls <- function(base_size = 12) {
       plot.margin      = margin(10, 18, 10, 10)
     )
 }
+# One colorblind-safe color per sector (Okabe-Ito palette), shared by every
+# chart that colors by sector (Charts 4, 5 and the Task 5 residual plot), so a
+# sector always has the same color everywhere in the app.
+sector_colors <- c(
+  "Professional Scientific Tech Services" = "#CC79A7",  # pink
+  "Information Tech Media"                = "#E69F00",  # orange
+  "Healthcare Social Assistance"          = "#0072B2",  # blue
+  "Retail Trade"                          = "#009E73",  # green
+  "Arts Entertainment Recreation"         = "#D55E00"   # red-orange
+)
 
 # Helper placeholder plot so the starter app runs cleanly before you add charts
 placeholder_plot <- function(msg) {
@@ -677,7 +687,7 @@ ui <- dashboardPage(
             title = "Chart 1 (Boxplot + Violin): Weighted vs. Unweighted Weekly Wage Across Industries",
             status = "primary", solidHeader = TRUE, width = 7,
             plotOutput("chart_1", height = 340),
-            p(tags$b("Insight: "), "Across industries, the weighted average county wage is consistently higher than the unweighted median county wage. This indicates that counties with greater employment contribute disproportionately to the overall wage average. The greatest difference between weighted and unweighted wages occurs in the Information Technology and Media industry, followed by the Arts Entertainment Recreation industry. This can suggest that employment in these two industries are more heavily concentrated in counties with higher wages compared to the other industries. Use the sidebar filter to see the boxplot and violin plot for a selected industry.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "Across industries, the weighted average county wage is consistently higher than the unweighted median county wage. This indicates that counties with greater employment contribute disproportionately to the overall wage average. The greatest difference between weighted and unweighted wages occurs in the Information Technology and Media industry. This can suggest that employment in the Information Technology and Media industry is more heavily concentrated in counties with higher wages compared to the other two industries. Use the sidebar filter to see the boxplot and violin plot for a selected industry.", style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
             title = "Summary Table: Typical County vs. Typical Worker Across Industries",
@@ -693,13 +703,13 @@ ui <- dashboardPage(
             title = "Chart 2 (Histogram + Density): What is the Distribution of Wage Across Industries?",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_2", height = 330),
-            p(tags$b("Insight: "), "The distributions of county-level average weekly wages vary across industries. The Information Technology and Media industry and the Arts Entertainment Recreation industry exhibit particularly pronounced right skew in their distributions, indicating that a relatively small number of counties have substantially higher average wages than the typical county. The distribution of average wage in the Healthcare Social Assistance Industry appears more symmetric by comparison, while the distributions of average wage in the Retail Trade industry and the Professional Scientific Tech Services industry also exhibit a right-skewed pattern. Use the sidebar filter to see the distribution of average weekly wage for the selected industry.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "The distributions of county-level average weekly wages vary across industries. The Information Technology and Media Industry exhibits a particularly pronounced right skew, indicating that a relatively small number of counties have substantially higher average wages than the majority. The distribution of average wage in the Healthcare Social Assistance Industry appears more symmetric by comparison, while the distribution of average wage in the Retail Trade industry also exhibits a right-skewed distribution. These patterns suggest that there are a small number of high-wage counties in all three industries.", style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
             title = "Chart 3 (Bar Chart): Which Industry has the Largest Average Workplace?",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_3", height = 330),
-            p(tags$b("Insight: "), "Comparing the median workplace size across industries, the Healthcare Social Assistance industry has the largest median workplace size, followed by the Retail Trade industry. This suggests that the typical workplace in the Healthcare Social Assistance industry employ more workers than those in the other industries. Interestingly, the Professional Scientific Tech Services industry and the Information Tech and Media industry have the lowest median workplace sizes despite having higher wages than the other industries.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), "Comparing the median workplace size across industries, the Healthcare Social Assistance industry has the largest median workplace size, followed by the Retail Trade industry. This suggests that the typical workplace in the Healthcare Social Assistance industry employ more workers than those in the other industries. Interestingly, the Information Tech and Media industry has the lowest median workplace size despite having higher wages than the other industries.", style = "margin-top: 8px; color: #4a5568;")
           )
         ),
 
@@ -708,28 +718,27 @@ ui <- dashboardPage(
           box(
             title = "Chart 4 (Dumbbell Range): How Spread Out Is Pay Within Each Sector?",
             status = "primary", solidHeader = TRUE, width = 6,
-            plotOutput("chart_4", height = 330),
-            p(tags$b("Insight: "), "Healthcare has by far the biggest spread in pay: its jobs range from about $37K to $238K a year, a $201K gap. Food Preparation has the smallest gap (about $31K). For a typical worker (orange dot), Tech/Math pays the most (about $109K) and Food Preparation the least (about $34K), a gap of roughly $74K a year.", style = "margin-top: 8px; color: #4a5568;")
+            plotOutput("chart_4", height = 450),
+            p(tags$b("Insight: "), "Healthcare jobs have by far the biggest spread in pay: from about $35K a year (physical therapist aides) to $238K (family medicine physicians), a $204K gap. Arts jobs have the smallest gap (about $75K). For a typical worker (white dot), Information/Tech jobs pay the most (about $109K) and Retail/Sales jobs the least (about $47K), a gap of roughly $62K a year. OEWS groups jobs by occupation, so each sector is matched to its most typical occupation groups (see the caption).", style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
             title = "Chart 5 (Scatter + lm Lines): Do Bigger Workplaces Pay More?",
             status = "primary", solidHeader = TRUE, width = 6,
-            plotOutput("chart_5", height = 330),
-            p(tags$b("Insight: "), "In all three sectors the line slopes upward, so counties with bigger workplaces tend to pay more. The link is strongest in Retail Trade (correlation about 0.51) and weakest in Information/Tech (about 0.13). But the lines sit at very different heights: Information/Tech pays more than Retail at almost every workplace size. Use the sidebar to highlight one sector.", style = "margin-top: 8px; color: #4a5568;")
+            plotOutput("chart_5", height = 450),
+            p(tags$b("Insight: "), "In all five sectors the line slopes upward, so counties with bigger workplaces tend to pay more. The link is strongest in Retail Trade (correlation about 0.51) and weakest in Information/Tech (about 0.13). The Professional/Scientific/Tech line is the steepest, so size matters most there. The lines also sit at very different heights: Professional/Scientific/Tech and Information/Tech pay more than Retail and Arts at almost every workplace size. Use the sidebar to highlight one sector.", style = "margin-top: 8px; color: #4a5568;")
           )
         ),
-
+        
         # Chart 6
         fluidRow(
           box(
             title = "Chart 6 (Heatmap): Median Weekly Wage by Sector and Workplace Size",
             status = "primary", solidHeader = TRUE, width = 12,
-            plotOutput("chart_6", height = 340),
-            p(tags$b("Insight: "), "Reading across each row, pay mostly rises as workplaces get bigger (Retail goes from $488 a week under 5 workers to $781 at 25+). But the jumps between rows (sectors) are much larger than the jumps across columns (sizes), so sector looks like a stronger predictor of wage than workplace size. We test this with lm() in Task 5. Healthcare has the largest typical workplaces (median about 14 workers per establishment) and Information/Tech the smallest (about 7). Numbers shown are at the default filter of 50+ employees.", style = "margin-top: 8px; color: #4a5568;")
+            plotOutput("chart_6", height = 460),
+            p(tags$b("Insight: "), "Reading across each row, pay mostly rises as workplaces get bigger (Retail goes from $488 a week under 5 workers to $781 at 25+, and Professional/Scientific/Tech from $1,318 to $2,380 at 15 to 25). But the jumps between rows (sectors) are much larger than the jumps across columns (sizes), so sector looks like a stronger predictor of wage than workplace size. We test this with lm() in Task 5. Healthcare has the largest typical workplaces (median about 14 workers per establishment) and Professional/Scientific/Tech the smallest (about 4), which is why it has no 25+ cell. Numbers shown are at the default filter of 50+ employees.", style = "margin-top: 8px; color: #4a5568;")
           )
         )
       ),
-
       # =======================================================================
       # TAB 3: HYPOTHESIS TEST, LINEAR MODEL (lm) & LIVE PREDICTOR (Task 5)
       # TODO (STEP 5): Update labels & prediction inputs to match your lm()
@@ -806,7 +815,7 @@ ui <- dashboardPage(
             title = "Residual Diagnostic Plot (Residuals vs. Fitted)",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("lm_resid_plot", height = 330),
-            p(tags$b("Diagnostics & Limitations: "), "Linearity: for most counties the red trend line stays close to $0, so a straight line fits reasonably well. It curves upward at the far right, meaning the model under-predicts the few tech counties with very large workplaces (their real slope is steeper than the shared one). Spread: the dots are tight for Arts and Retail but spread much wider for the two tech sectors, so predictions are less precise for high-wage sectors. Outliers: some counties earn $2,000+ a week more than predicted (for example, big tech or consulting hubs). Limitations: the model explains about 46% of wage differences; it leaves out things like cost of living, urban vs. rural, education, and state. It shows a link, not cause and effect. Taking log(wage) would reduce the fanning and the outliers.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Diagnostics & Limitations: "), "Linearity: for most counties the dark trend line stays close to $0, so a straight line fits reasonably well. It curves upward at the far right, meaning the model under-predicts the few tech counties with very large workplaces (their real slope is steeper than the shared one). Spread: the dots are tight for Arts and Retail but spread much wider for the two tech sectors, so predictions are less precise for high-wage sectors. Outliers: some counties earn $2,000+ a week more than predicted (for example, big tech or consulting hubs). Limitations: the model explains about 46% of wage differences; it leaves out things like cost of living, urban vs. rural, education, and state. It shows a link, not cause and effect. Taking log(wage) would reduce the fanning and the outliers.", style = "margin-top: 8px; color: #4a5568;")
           )
         )
       )
@@ -1016,14 +1025,9 @@ server <- function(input, output, session) {
   # CHARTS 4, 5, 6 (Rhea) - Industry Spotlight
   # ==========================================================================
   
-  # Colorblind-safe colors, one per QCEW sector (used in Charts 5 and 6)
-  sector_colors <- c(
-    "Healthcare Social Assistance" = "#0072B2",
-    "Information Tech Media"       = "#E69F00",
-    "Retail Trade"                 = "#009E73"
-  )
+  # sector_colors (one color per sector) is defined once at the top of app.R.
   
-  # All 3 sectors, filtered only by the "Minimum County Employment" slider
+  # All 5 sectors, filtered only by the "Minimum County Employment" slider
   # (Charts 5 and 6 compare sectors, so they keep every sector on screen)
   all_sectors_data <- reactive({
     qcew_clean |>
@@ -1036,72 +1040,94 @@ server <- function(input, output, session) {
   
   # ---------------------------------------------------------------------------
   # CHART 4: Dumbbell range plot (OEWS national) -> RQ1 + RQ2
-  # Each line runs from the LOWEST-paid to the HIGHEST-paid job in a sector
-  # (job = one detailed occupation's median annual wage). The dot in the middle
-  # is the sector's employment-weighted average wage. Longer line = bigger spread.
+  # OEWS national is organised by OCCUPATION, not industry, so we match each of
+  # our 5 sectors to the occupation group(s) most typical of it (by SOC code):
+  #   Professional Scientific Tech Services = 17 Architecture & Engineering + 19 Life, Physical & Social Science
+  #   Information Tech Media                = 15 Computer & Mathematical
+  #   Healthcare Social Assistance          = 29 Healthcare Practitioners + 31 Healthcare Support + 21 Community & Social Service
+  #   Retail Trade                          = 41 Sales
+  #   Arts Entertainment Recreation         = 27 Arts, Design, Entertainment, Sports & Media
+  # Each line runs from the LOWEST-paid to the HIGHEST-paid job in that group
+  # (job = one detailed occupation's median annual wage). The orange dot is the
+  # employment-weighted average wage. Longer line = bigger spread.
   # ---------------------------------------------------------------------------
   output$chart_4 <- renderPlot({
     chart4_data <- oews_nat_clean |>
-      filter(occupation_family != "Other") |>
-      group_by(occupation_family) |>
+      mutate(sector_match = case_when(
+        soc_prefix %in% c("17", "19")       ~ "Professional Scientific Tech Services",
+        soc_prefix == "15"                  ~ "Information Tech Media",
+        soc_prefix %in% c("29", "31", "21") ~ "Healthcare Social Assistance",
+        soc_prefix == "41"                  ~ "Retail Trade",
+        soc_prefix == "27"                  ~ "Arts Entertainment Recreation",
+        TRUE ~ NA_character_
+      )) |>
+      filter(!is.na(sector_match), !is.na(a_median)) |>   # NA a_median = top-coded or suppressed
+      group_by(sector_match) |>
       summarise(
-        lowest_job   = min(a_median, na.rm = TRUE),
-        highest_job  = max(a_median, na.rm = TRUE),
+        lowest_job   = min(a_median),
+        highest_job  = max(a_median),
         weighted_avg = weighted.mean(a_median, w = tot_emp, na.rm = TRUE),
         n_jobs       = n(),
         .groups = "drop"
       ) |>
       mutate(
         spread = highest_job - lowest_job,
-        occupation_family = fct_reorder(occupation_family, spread)
+        sector_match = fct_reorder(sector_match, spread)
       )
     
-    ggplot(chart4_data, aes(y = occupation_family)) +
-      geom_segment(aes(x = lowest_job, xend = highest_job, yend = occupation_family),
-                   linewidth = 3, color = "#CBD5E1", lineend = "round") +
-      geom_point(aes(x = lowest_job),  size = 4, color = "#94A3B8") +
-      geom_point(aes(x = highest_job), size = 4, color = "#1E3A5F") +
+    ggplot(chart4_data, aes(y = sector_match)) +
+      geom_segment(aes(x = lowest_job, xend = highest_job, yend = sector_match, color = sector_match),
+                   linewidth = 3, alpha = 0.35, lineend = "round", show.legend = FALSE) +
+      geom_point(aes(x = lowest_job,  color = sector_match), size = 4, show.legend = FALSE) +
+      geom_point(aes(x = highest_job, color = sector_match), size = 4, show.legend = FALSE) +
       geom_point(aes(x = weighted_avg), size = 4.5, shape = 21,
-                 fill = "#E69F00", color = "white", stroke = 1.2) +
+                 fill = "white", color = "#1E293B", stroke = 1.4) +
       geom_text(aes(x = highest_job, label = paste0("gap ", dollar(spread, scale = 1e-3, suffix = "K", accuracy = 1))),
-                hjust = -0.15, size = 3.3, color = "#334155") +
+                hjust = -0.2, size = 3.2, color = "#334155") +
+      scale_color_manual(values = sector_colors) +
+      scale_y_discrete(labels = \(x) str_wrap(x, width = 18)) +
       scale_x_continuous(labels = dollar_format(scale = 1e-3, suffix = "K"),
-                         expand = expansion(mult = c(0.05, 0.25))) +
+                         expand = expansion(mult = c(0.05, 0.28))) +
       labs(
-        title    = str_wrap("Healthcare has the widest pay gap between its jobs", width = 45),
-        subtitle = "Grey = lowest-paid job, navy = highest-paid job,\norange = average for a typical worker (employment-weighted)",
+        title    = str_wrap("Healthcare jobs have the widest pay gap", width = 45),
+        subtitle = "Left dot = lowest-paid job, right dot = highest-paid job,\nwhite dot = average for a typical worker (employment-weighted)",
         x = "Median annual wage of each occupation", y = NULL,
-        caption  = "Source: BLS OEWS national, detailed occupations.\nTop-coded wages (some physicians) are excluded."
+        caption  = str_wrap("Source: BLS OEWS national, detailed occupations, matched to each sector by SOC group. Top-coded wages (some physicians) are excluded.", width = 70)
       ) +
-      theme_bls()
+      theme_bls(base_size = 11)
   }, res = 96)
   
   # ---------------------------------------------------------------------------
   # CHART 5: Scatter plot with lm trend lines (QCEW county) -> RQ3 + RQ4
   # One point = one county-sector. x = workplace size (log scale), y = weekly wage.
-  # The sector chosen in the sidebar is highlighted; the others fade.
+  # Every sector keeps its own color. The sector chosen in the sidebar is
+  # highlighted with brighter, bigger dots and a thicker line.
   # ---------------------------------------------------------------------------
   output$chart_5 <- renderPlot({
     chart5_data <- all_sectors_data() |>
-      mutate(is_selected = industry_clean == input$selected_industry)
+      mutate(is_selected = industry_clean == input$selected_industry) |>
+      arrange(is_selected)   # draw the highlighted sector last so it sits on top
     
     ggplot(chart5_data, aes(x = workers_per_estab, y = annual_avg_wkly_wage, color = industry_clean)) +
-      geom_point(aes(alpha = is_selected), size = 1.3) +
-      geom_smooth(method = "lm", formula = y ~ x, se = FALSE, linewidth = 1.3) +
-      scale_alpha_manual(values = c(`TRUE` = 0.55, `FALSE` = 0.08), guide = "none") +
+      geom_point(aes(alpha = is_selected, size = is_selected)) +
+      geom_smooth(aes(linewidth = is_selected), method = "lm", formula = y ~ x, se = FALSE) +
+      scale_alpha_manual(values = c(`TRUE` = 0.6, `FALSE` = 0.15), guide = "none") +
+      scale_size_manual(values = c(`TRUE` = 1.6, `FALSE` = 0.9), guide = "none") +
+      scale_linewidth_manual(values = c(`TRUE` = 2.2, `FALSE` = 1), guide = "none") +
       scale_color_manual(values = sector_colors) +
       scale_x_log10(labels = label_number(accuracy = 1)) +
       scale_y_continuous(labels = dollar) +
       coord_cartesian(ylim = c(0, 3000)) +   # zoom in; a few extreme counties sit above $3,000
       labs(
-        title    = "Bigger workplaces tend to pay more within each sector",
-        subtitle = paste0("Each dot is a county; highlighted: ", input$selected_industry),
+        title    = "Bigger workplaces tend to pay more\nwithin each sector",
+        subtitle = str_wrap(paste0("Each dot is a county. Highlighted: ", input$selected_industry), width = 55),
         x = "Workers per establishment (log scale)", y = "Average weekly wage",
         color = NULL,
         caption = "Source: BLS QCEW 2024. Lines = lm() fit per sector. Zoomed to $0-$3,000."
       ) +
-      theme_bls() +
-      guides(color = guide_legend(override.aes = list(alpha = 1, size = 3)))
+      theme_bls(base_size = 11) +
+      theme(legend.position = "bottom", legend.text = element_text(size = 9)) +
+      guides(color = guide_legend(ncol = 2, override.aes = list(alpha = 1, size = 3, linewidth = 1.2)))
   }, res = 96)
   
   # ---------------------------------------------------------------------------
@@ -1131,21 +1157,22 @@ server <- function(input, output, session) {
     
     ggplot(chart6_data, aes(x = size_group, y = industry_clean, fill = median_wage)) +
       geom_tile(color = "white", linewidth = 1.5) +
-      geom_text(aes(label = paste0(dollar(median_wage, accuracy = 1), "\n(", n_counties, " counties)"),
+      geom_text(aes(label = paste0(dollar(median_wage, accuracy = 1), "\n", comma(n_counties), " counties"),
                     color = median_wage > 1150),
-                size = 3.3, lineheight = 0.9, show.legend = FALSE) +
+                size = 3.2, lineheight = 1, show.legend = FALSE) +
       scale_color_manual(values = c(`TRUE` = "white", `FALSE` = "#1E293B")) +
       scale_fill_gradient(low = "#EFF6FF", high = "#1E3A5F", labels = dollar) +
+      scale_y_discrete(labels = \(x) str_wrap(x, width = 22)) +
       labs(
         title    = "Median weekly wage by sector and workplace size",
         subtitle = "Darker = higher pay. Each cell is the median across counties in that group.",
         x = "Workers per establishment (workplace size)", y = NULL,
-        fill = "Median weekly wage",
-        caption = "Source: BLS QCEW 2024 county data. Cells with fewer than 5 counties are hidden."
+        fill = "Median\nweekly wage",
+        caption = "Source: BLS QCEW 2024 county data. Blank cell = fewer than 5 counties (hidden)."
       ) +
       theme_bls() +
-      theme(panel.grid = element_blank(), legend.key.width = unit(1.6, "cm"))
-  }, res = 96)
+      theme(panel.grid = element_blank(), legend.position = "right",
+            legend.key.height = unit(1.2, "cm"))
 
   # --- TAB 3A OUTPUT: STATISTICAL HYPOTHESIS TEST (Task 5A) ------------------
   # --- TAB 3A OUTPUT: STATISTICAL HYPOTHESIS TEST (Task 5A) ------------------
@@ -1382,11 +1409,13 @@ server <- function(input, output, session) {
   }, res = 96)
   
   # --- Diagnostic 2: residuals vs. fitted -------------------------------------
+ 
   output$lm_resid_plot <- renderPlot({
     ggplot(wage_lm_aug, aes(x = .fitted, y = .resid)) +
       geom_point(aes(color = industry_clean), alpha = 0.25, size = 0.8) +
       geom_hline(yintercept = 0, linetype = "dashed", color = "#1E293B") +
-      geom_smooth(method = "loess", formula = y ~ x, se = FALSE, color = "#DC2626", linewidth = 0.8) +
+      geom_smooth(method = "loess", formula = y ~ x, se = FALSE, color = "#1E293B", linewidth = 0.9) +
+      scale_color_manual(values = sector_colors) +
       scale_x_continuous(labels = dollar) +
       scale_y_continuous(labels = dollar) +
       coord_cartesian(ylim = c(-1500, 3000)) +
@@ -1394,13 +1423,13 @@ server <- function(input, output, session) {
         title = "Residuals vs. fitted values",
         x = "Fitted (predicted) weekly wage", y = "Residual (actual - predicted)",
         color = NULL,
-        caption = "Dashed line = 0 (perfect prediction). Red = smoothed trend of residuals.\ny-axis zoomed to -$1,500 to $3,000; a few counties sit higher."
+        caption = "Dashed line = 0 (perfect prediction). Solid dark line = smoothed trend of residuals.\ny-axis zoomed to -$1,500 to $3,000; a few counties sit higher."
       ) +
       guides(color = guide_legend(override.aes = list(alpha = 1, size = 2), ncol = 2)) +
       theme_bls(base_size = 10) +
       theme(legend.position = "bottom", legend.text = element_text(size = 7))
   }, res = 96)
-}
+  }
 # ==============================================================================
 # 4. LAUNCH THE APP
 # ==============================================================================
