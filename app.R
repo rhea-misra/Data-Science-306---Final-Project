@@ -108,17 +108,17 @@ state_lookup <- tibble(
 #
 # 1a. Uncomment and load the CSVs you plan to use from `data/`:
 # --- YOUR CODE HERE (STEP 1a: Load CSVs from data/) --------------------------
- qcew_raw <- read_csv(
-   "data/bls_qcew_county.csv",
-   col_types = cols(area_fips = col_character(), industry_code = col_character(), .default = col_guess()),
-   show_col_types = FALSE
- )
+qcew_raw <- read_csv(
+  "data/bls_qcew_county.csv",
+  col_types = cols(area_fips = col_character(), industry_code = col_character(), .default = col_guess()),
+  show_col_types = FALSE
+)
 # ts_raw   <- read_csv("data/bls_timeseries.csv", show_col_types = FALSE)
- oews_nat <- read_csv(
-   "data/bls_oews_national.csv",
-   col_types = cols(area = col_character(), occ_code = col_character(), .default = col_guess()),
-   show_col_types = FALSE
- )
+oews_nat <- read_csv(
+  "data/bls_oews_national.csv",
+  col_types = cols(area = col_character(), occ_code = col_character(), .default = col_guess()),
+  show_col_types = FALSE
+)
 # oews_msa <- read_csv(
 #   "data/bls_oews_msa.csv",
 #   col_types = cols(area = col_character(), occ_code = col_character(), .default = col_guess()),
@@ -140,14 +140,14 @@ state_lookup <- tibble(
 # --- YOUR CODE HERE (STEP 1b: Clean, Audit & Engineer Features) --------------
 #audit NAs 
 oews_na <- oews_nat |>
-   summarise(across(everything(), ~sum(is.na(.)))) |>
-   pivot_longer(
-     cols = everything(),
-     names_to = "Variable",
-     values_to = "Missing_Count"
-   ) |>
-   filter(Missing_Count > 0) |>
-   arrange(desc(Missing_Count)) 
+  summarise(across(everything(), ~sum(is.na(.)))) |>
+  pivot_longer(
+    cols = everything(),
+    names_to = "Variable",
+    values_to = "Missing_Count"
+  ) |>
+  filter(Missing_Count > 0) |>
+  arrange(desc(Missing_Count)) 
 
 qcew_na <- qcew_raw |>
   summarise(across(everything(), ~sum(is.na(.)))) |>
@@ -166,11 +166,11 @@ oews_na_rows <- sum(!complete.cases(oews_nat))
 #cleaning qcew 
 qcew_clean <- qcew_raw |> 
   #filter statewide and unassigned county 
-   filter(!str_detect(area_fips, "(000|999)$"),
-          #keept 50 states and DC
-          str_sub(area_fips, 1, 2) <= "56", 
-          #remove total industry to focus on individual industries
-          industry_code != "10") |>
+  filter(!str_detect(area_fips, "(000|999)$"),
+         #keept 50 states and DC
+         str_sub(area_fips, 1, 2) <= "56", 
+         #remove total industry to focus on individual industries
+         industry_code != "10") |>
   #calculate engineered feature: workers per establishment
   mutate(
     workers_per_estab = if_else(
@@ -192,21 +192,21 @@ qcew_clean <- qcew_clean |>
 
 #cleaning oews_nat 
 oews_nat_clean <- oews_nat |>
-   #filter for specific occupations 
-   filter(o_group == "detailed") |>
-   #creating broader occupational families 
-   mutate(
-     soc_prefix = str_sub(occ_code, 1, 2),
-     
-     occupation_family = case_when(
-       soc_prefix == "15" ~ "Tech/Math",
-       soc_prefix == "29" ~ "Healthcare",
-       soc_prefix == "51" ~ "Production",
-       soc_prefix == "41" ~ "Sales",
-       soc_prefix == "35" ~ "Food Preparation",
-       TRUE ~ "Other"
-     )
-   )
+  #filter for specific occupations 
+  filter(o_group == "detailed") |>
+  #creating broader occupational families 
+  mutate(
+    soc_prefix = str_sub(occ_code, 1, 2),
+    
+    occupation_family = case_when(
+      soc_prefix == "15" ~ "Tech/Math",
+      soc_prefix == "29" ~ "Healthcare",
+      soc_prefix == "51" ~ "Production",
+      soc_prefix == "41" ~ "Sales",
+      soc_prefix == "35" ~ "Food Preparation",
+      TRUE ~ "Other"
+    )
+  )
 
 #audit table
 audit_table <- tibble(
@@ -262,7 +262,7 @@ task3_summary <- qcew_clean |>
     .groups = "drop") |>
   mutate(
     gap_percent = ((weighted_avg - unweighted_median) /
-        unweighted_median) * 100) |>
+                     unweighted_median) * 100) |>
   arrange(desc(gap_percent))
 
 task3_overall <- qcew_raw |>
@@ -357,9 +357,9 @@ fmt_p <- function(p) ifelse(p < 0.001, "< 0.001", formatC(p, format = "f", digit
 # ==============================================================================
 ui <- dashboardPage(
   skin = "blue",
-
+  
   dashboardHeader(title = "BLS Final Project", titleWidth = 260),
-
+  
   dashboardSidebar(
     width = 260,
     div(class = "sidebar-section-label", "Navigation"),
@@ -369,7 +369,7 @@ ui <- dashboardPage(
       menuItem("Data Story & Charts",    tabName = "charts",   icon = icon("chart-bar")),
       menuItem("Test, lm() & Predictor", tabName = "model",    icon = icon("calculator"))
     ),
-
+    
     # --- Sidebar Filters for Tab 2 (Charts) ---
     # TODO (STEP 4A): Customize these inputs to match your chosen focus area & charts
     conditionalPanel(
@@ -381,7 +381,7 @@ ui <- dashboardPage(
         sliderInput("min_emp", "Minimum County Employment", min = 0, max = 5000, value = 50, step = 50)
       )
     ),
-
+    
     # --- Sidebar Note for Tab 3 (Model) ---
     conditionalPanel(
       condition = "input.tabs == 'model'",
@@ -392,13 +392,13 @@ ui <- dashboardPage(
           style = "font-size: 12px; color: #475569; margin-bottom: 0;")
       )
     ),
-
+    
     div(
       class = "sidebar-footer-note",
       "Source: U.S. Bureau of Labor Statistics (BLS)."
     )
   ),
-
+  
   dashboardBody(
     # --------------------------------------------------------------------------
     # PRE-BUILT RESPONSIVE CSS & JS (OPTIONAL TO EDIT)
@@ -620,7 +620,7 @@ ui <- dashboardPage(
         });
       "))
     ),
-
+    
     tabItems(
       # =======================================================================
       # TAB 1: OVERVIEW & DATA AUDIT (Task 1 & Task 2)
@@ -642,7 +642,7 @@ ui <- dashboardPage(
             )
           )
         ),
-
+        
         # Side-by-side KPI cards (always use width = NULL inside .kpi-row)
         div(
           class = "kpi-row",
@@ -650,7 +650,7 @@ ui <- dashboardPage(
           valueBoxOutput("kpi_overview_2", width = NULL),
           valueBoxOutput("kpi_overview_3", width = NULL)
         ),
-
+        
         fluidRow(
           box(
             title = "Data Cleaning & Audit Summary",
@@ -666,7 +666,7 @@ ui <- dashboardPage(
           )
         )
       ),
-
+      
       # =======================================================================
       # TAB 2: INTERACTIVE DATA STORY & CHARTS (Task 3 + Task 4: 6+ Chart Types)
       # TODO (STEP 4B): Wire your 6+ distinct ggplot2 charts & written insights
@@ -680,7 +680,7 @@ ui <- dashboardPage(
           valueBoxOutput("kpi_weighted_avg", width = NULL),
           valueBoxOutput("kpi_unweighted_med", width = NULL)
         ),
-
+        
         # Chart 1 + Task 3 Summary Table
         fluidRow(
           box(
@@ -696,7 +696,7 @@ ui <- dashboardPage(
             p(tags$b("Note:"), "The calculated average wage of $1426 is approximately 2.26% below the official BLS national average wage of $1459. The calculated average is pretty close to the national average but does not perfectly match. This is possibly due to missing or suppressed county-level observations that are excluded from the dataset but included in the BLS official aggregates.", style = "margin-top: 8px; color: #4a5568;")
           )
         ),
-
+        
         # Charts 2 & 3
         fluidRow(
           box(
@@ -712,7 +712,7 @@ ui <- dashboardPage(
             p(tags$b("Insight: "), "Comparing the median workplace size across industries, the Healthcare Social Assistance industry has the largest median workplace size, followed by the Retail Trade industry. This suggests that the typical workplace in the Healthcare Social Assistance industry employ more workers than those in the other industries. Interestingly, the Information Tech and Media industry has the lowest median workplace size despite having higher wages than the other industries.", style = "margin-top: 8px; color: #4a5568;")
           )
         ),
-
+        
         # Charts 4 & 5
         fluidRow(
           box(
@@ -821,13 +821,13 @@ ui <- dashboardPage(
       )
     )
   )
-    )  
-  
+)  
+
 # ==============================================================================
 # TODO (STEP 6): FILL IN YOUR SERVER LOGIC (REACTIVES, CHARTS, TABLES, PREDICT)
 # ==============================================================================
 server <- function(input, output, session) {
-
+  
   # --- TAB 1 OUTPUTS (Overview & Data Audit) ---------------------------------
   output$kpi_overview_1 <- renderValueBox({
     # TODO: Replace with a real dataset count (e.g., comma(nrow(qcew_clean)))
@@ -841,11 +841,11 @@ server <- function(input, output, session) {
     # TODO: Replace with a third high-level KPI (e.g., number of industries, metros, or years)
     valueBox(comma(n_distinct(qcew_clean$industry_clean)), "Industries (from QCEW)", color = "purple", width = NULL)
   })
-
+  
   output$audit_table <- renderTable({
     # TODO (Task 2): Build a summary tibble of your real audit counts (raw vs. dropped vs. clean)
     audit_table}, striped = TRUE, width = "100%")
-
+  
   output$features_table <- renderTable({
     # TODO (Task 2): List the derived features you engineered and what each measures
     tibble(
@@ -853,15 +853,15 @@ server <- function(input, output, session) {
       Meaning = c("The average workplace size in a county and sector/industry.")
     )
   }, striped = TRUE, width = "100%")
-
+  
   # --- TAB 2 OUTPUTS (Interactive Explorer, Task 3 & 6+ Charts) --------------
   # TODO: Create a reactive() that filters your cleaned dataset using input$selected_industry / input$min_emp
-   filtered_data <- reactive({ qcew_clean |>
-       filter(
-         industry_clean == input$selected_industry,
-         annual_avg_emplvl >= input$min_emp
-       ) })
-
+  filtered_data <- reactive({ qcew_clean |>
+      filter(
+        industry_clean == input$selected_industry,
+        annual_avg_emplvl >= input$min_emp
+      ) })
+  
   output$kpi_total_emp <- renderValueBox({
     # TODO: Compute a dynamic summary KPI from your reactive filtered dataset
     data <- filtered_data()
@@ -888,7 +888,7 @@ server <- function(input, output, session) {
       accuracy = 0.01
     ), "Unweighted Median", color = "purple", width = NULL)
   })
-
+  
   output$task3_table <- renderTable({
     # TODO (Task 3): Group by industry/category and compute unweighted median, weighted average, and % gap
     task3_summary |>
@@ -900,7 +900,7 @@ server <- function(input, output, session) {
         `Gap (%)` = round(gap_percent, 2)
       )
   }, striped = TRUE, width = "100%")
-
+  
   # TODO: Replace each placeholder_plot(...) below with your real ggplot2 charts!
   output$chart_1 <- renderPlot({ 
     #Filter the county data based on the sidebar selections
@@ -1173,8 +1173,8 @@ server <- function(input, output, session) {
       theme_bls() +
       theme(panel.grid = element_blank(), legend.position = "right",
             legend.key.height = unit(1.2, "cm"))
-
-  # --- TAB 3A OUTPUT: STATISTICAL HYPOTHESIS TEST (Task 5A) ------------------
+  }, res = 96)
+  
   # --- TAB 3A OUTPUT: STATISTICAL HYPOTHESIS TEST (Task 5A) ------------------
   output$hypothesis_test_table <- renderTable({
     decision <- if_else(anova_p < 0.05, "Reject H0", "Fail to reject H0")
@@ -1409,7 +1409,7 @@ server <- function(input, output, session) {
   }, res = 96)
   
   # --- Diagnostic 2: residuals vs. fitted -------------------------------------
- 
+  
   output$lm_resid_plot <- renderPlot({
     ggplot(wage_lm_aug, aes(x = .fitted, y = .resid)) +
       geom_point(aes(color = industry_clean), alpha = 0.25, size = 0.8) +
@@ -1429,7 +1429,7 @@ server <- function(input, output, session) {
       theme_bls(base_size = 10) +
       theme(legend.position = "bottom", legend.text = element_text(size = 7))
   }, res = 96)
-  }
+}
 # ==============================================================================
 # 4. LAUNCH THE APP
 # ==============================================================================
